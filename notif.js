@@ -25,6 +25,20 @@
 
   var messaging = null, enregistrement = null;
 
+  // Configuration du projet Firebase pour les notifications.
+  // Identifiant exact du projet : oj-chantier-7ed1d (le nom affiché est « oj-chantier »).
+  var CONFIG_PUSH = {
+    apiKey: "AIzaSyASl9qnu-poSZqp_9eUoDK0YbbjVYAnnz0",
+    authDomain: "oj-chantier-7ed1d.firebaseapp.com",
+    projectId: "oj-chantier-7ed1d",
+    messagingSenderId: "212267939056",
+    appId: "1:212267939056:web:bf470ad83a6185671bfe35"
+  };
+  function appPush() {
+    try { return firebase.app('push'); }
+    catch (e) { return firebase.initializeApp(CONFIG_PUSH, 'push'); }
+  }
+
   // ── Utilitaires ────────────────────────────────────────────
   function cle(nom) { return String(nom).replace(/[^a-zA-Z0-9]/g, '_'); }
   function hacher(s) {
@@ -149,7 +163,7 @@
       enregistrement = reg;
       return navigator.serviceWorker.ready;
     }).then(function () {
-      messaging = firebase.messaging();
+      messaging = firebase.messaging(appPush());
       // Notification reçue pendant que la fiche est ouverte : on l'affiche quand même
       messaging.onMessage(function (p) {
         var n = (p && p.notification) || {};
