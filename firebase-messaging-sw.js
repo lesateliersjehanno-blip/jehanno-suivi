@@ -5,9 +5,8 @@ importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-comp
 
 firebase.initializeApp({
   apiKey: "AIzaSyASl9qnu-poSZqp_9eUoDK0YbbjVYAnnz0",
-  authDomain: "oj-chantier.firebaseapp.com",
-  projectId: "oj-chantier",
-  storageBucket: "oj-chantier.firebasestorage.app",
+  authDomain: "oj-chantier-7ed1d.firebaseapp.com",
+  projectId: "oj-chantier-7ed1d",
   messagingSenderId: "212267939056",
   appId: "1:212267939056:web:bf470ad83a6185671bfe35"
 });
