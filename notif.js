@@ -15,7 +15,8 @@
   'use strict';
 
   var SW_FICHIER = 'firebase-messaging-sw.js';
-  var CLE_LOCALE = 'oj_notif_ok';          // '1' = rappels activés sur cet appareil
+  var CLE_NOM = 'oj_notif_nom';   // compagnon à qui appartient cet appareil (un seul par appareil)
+  var CLE_ADMIN = 'oj_admin';     // '1' = appareil d'Olivier (posé par index.html) : jamais d'inscription
 
   var estIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -63,8 +64,15 @@
       })();
     });
   }
+  function proprietaire() {
+    try { return localStorage.getItem(CLE_NOM); } catch (e) { return null; }
+  }
+  function estAdmin() {
+    try { return localStorage.getItem(CLE_ADMIN) === '1'; } catch (e) { return false; }
+  }
   function actif() {
-    return compatible && Notification.permission === 'granted' && localStorage.getItem(CLE_LOCALE) === '1';
+    var nom = utilisateur();
+    return compatible && Notification.permission === 'granted' && !!nom && proprietaire() === nom;
   }
 
   // ── Interface ──────────────────────────────────────────────
@@ -188,14 +196,22 @@
       return messaging.getToken({ vapidKey: vapid, serviceWorkerRegistration: enregistrement });
     }).then(function (jeton) {
       if (!jeton) throw new Error('PAS_DE_JETON');
-      return base().ref('notifTokens/' + cle(nom) + '/' + hacher(jeton)).set({
+      var id = hacher(jeton);
+      var ancien = proprietaire();
+      // Un appareil = un seul compagnon : on le retire de l'ancien propriétaire
+      var retrait = (ancien && ancien !== nom)
+        ? base().ref('notifTokens/' + cle(ancien) + '/' + id).remove().catch(function () {})
+        : Promise.resolve();
+      return retrait.then(function () {
+        return base().ref('notifTokens/' + cle(nom) + '/' + id).set({
         token: jeton,
         nom: nom,
         date: new Date().toISOString(),
         appareil: navigator.userAgent.slice(0, 160)
+        });
       });
     }).then(function () {
-      localStorage.setItem(CLE_LOCALE, '1');
+      localStorage.setItem(CLE_NOM, nom);
       majInterface();
     });
   }
@@ -233,16 +249,14 @@
 
   // ── Démarrage ──────────────────────────────────────────────
   function demarrer() {
+    // Appareil d'Olivier (il ouvre l'index) : ni bandeau, ni cloche, ni inscription
+    if (estAdmin()) return;
     construireInterface();
-    // Déjà autorisé : on remet le jeton à jour discrètement (il peut changer)
-    if (compatible && Notification.permission === 'granted' && !(estIOS && !estAppli)) {
-      attendrePret(15000).then(function (pret) {
-        if (pret) enregistrerJeton(false).catch(function () {});
-      });
-    } else if (compatible && Notification.permission !== 'granted') {
-      localStorage.removeItem(CLE_LOCALE);
+    attendrePret(15000).then(function (pret) {
       majInterface();
-    }
+      // Jeton remis à jour discrètement, UNIQUEMENT sur la fiche du propriétaire de l'appareil
+      if (pret && actif() && !(estIOS && !estAppli)) enregistrerJeton(false).catch(function () {});
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
