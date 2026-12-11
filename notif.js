@@ -225,7 +225,7 @@
                 '3. Ouvre la fiche depuis cette icône et touche 🔕 en haut.<br>' +
                 '(iOS 16.4 ou plus récent)');
       } else {
-        message('Ce navigateur ne gère pas les notifications.<br>Ouvre ta fiche avec <b>Chrome</b>.');
+        message('Ce navigateur ne gère pas les notifications.<br>Ouvre ta fiche avec <b>Chrome</b>, <b>Samsung Internet</b> ou <b>Firefox</b>.');
       }
       return;
     }
@@ -235,7 +235,7 @@
               '2. <b>Autorisations › Notifications › Autoriser</b><br>' +
               '3. Recharge la page et touche <b>Activer</b><br><br>' +
               '<small>Si « Notifications » n\'apparaît pas : Paramètres du téléphone › Applications › ' +
-              '<b>Chrome › Notifications</b> › activer.</small>');
+              '<b>ton navigateur</b> (Chrome, Samsung Internet, Firefox…) › <b>Notifications</b> › activer.</small>');
       return;
     }
     attendrePret(8000).then(function (pret) {
@@ -245,12 +245,12 @@
       }).catch(function (e) {
         var m = (e && e.message) || '';
         if (m === 'REFUS') message(
-          'Les rappels sont <b>obligatoires</b>, mais Chrome n\'a pas encore donné l\'autorisation.<br><br>' +
+          'Les rappels sont <b>obligatoires</b>, mais ton navigateur n\'a pas encore donné l\'autorisation.<br><br>' +
           '1. Touche l\'<b>icône à gauche de l\'adresse</b> (cadenas 🔒 ou cloche barrée)<br>' +
           '2. <b>Autorisations › Notifications › Autoriser</b><br>' +
           '3. Recharge la page et touche <b>Activer</b><br><br>' +
           '<small>Si « Notifications » n\'apparaît pas : Paramètres du téléphone › Applications › ' +
-          '<b>Chrome › Notifications</b> › activer.</small>');
+          '<b>ton navigateur</b> (Chrome, Samsung Internet, Firefox…) › <b>Notifications</b> › activer.</small>');
         else if (m === 'PAS_DE_CLE') message('Les rappels ne sont pas encore prêts. Réessaie plus tard.');
         else message('Activation impossible pour le moment.<br><small>' + String(m).slice(0, 140) + '</small>');
       });
