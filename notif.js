@@ -230,8 +230,12 @@
       return;
     }
     if (Notification.permission === 'denied') {
-      message('Les notifications sont <b>bloquées</b> pour cette page.<br>' +
-              'Dans Chrome : touche le cadenas 🔒 à gauche de l\'adresse › Autorisations › <b>Notifications › Autoriser</b>, puis recharge la page.');
+      message('Les notifications sont <b>bloquées</b> pour cette page.<br><br>' +
+              '1. Touche l\'<b>icône à gauche de l\'adresse</b> (cadenas 🔒 ou cloche barrée)<br>' +
+              '2. <b>Autorisations › Notifications › Autoriser</b><br>' +
+              '3. Recharge la page et touche <b>Activer</b><br><br>' +
+              '<small>Si « Notifications » n\'apparaît pas : Paramètres du téléphone › Applications › ' +
+              '<b>Chrome › Notifications</b> › activer.</small>');
       return;
     }
     attendrePret(8000).then(function (pret) {
@@ -240,7 +244,13 @@
         message('✅ <b>Rappels activés.</b><br>Tu seras prévenu quand il te manque des jours à remplir sur ta fiche.');
       }).catch(function (e) {
         var m = (e && e.message) || '';
-        if (m === 'REFUS') message('Les rappels sont <b>obligatoires</b>. Touche « Activer » puis <b>Autoriser</b>.');
+        if (m === 'REFUS') message(
+          'Les rappels sont <b>obligatoires</b>, mais Chrome n\'a pas encore donné l\'autorisation.<br><br>' +
+          '1. Touche l\'<b>icône à gauche de l\'adresse</b> (cadenas 🔒 ou cloche barrée)<br>' +
+          '2. <b>Autorisations › Notifications › Autoriser</b><br>' +
+          '3. Recharge la page et touche <b>Activer</b><br><br>' +
+          '<small>Si « Notifications » n\'apparaît pas : Paramètres du téléphone › Applications › ' +
+          '<b>Chrome › Notifications</b> › activer.</small>');
         else if (m === 'PAS_DE_CLE') message('Les rappels ne sont pas encore prêts. Réessaie plus tard.');
         else message('Activation impossible pour le moment.<br><small>' + String(m).slice(0, 140) + '</small>');
       });
