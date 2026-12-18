@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JEHANNO — Bilan des heures par chantier</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="acces.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{color-scheme:light;background:#f2e9d8;color:#2b2a26;font-family:'DM Mono',monospace;min-height:100vh;padding:22px 14px 110px}
+.wrap{max-width:620px;margin:0 auto}
+.haut{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}
+.logo{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:#b5790a;line-height:1.2}
+.retour{color:#6f6654;font-size:12px;text-decoration:none;border:1.5px solid rgba(0,0,0,.16);border-radius:8px;padding:8px 12px;white-space:nowrap;background:#fffdf8}
+.card{background:#fffdf8;border:1.5px solid rgba(0,0,0,.10);border-top:4px solid var(--c,#2d6cdf);border-radius:14px;padding:16px;margin-bottom:16px}
+h2{font-family:'Syne',sans-serif;font-size:15px;margin-bottom:12px;color:var(--c,#2d6cdf)}
+.dates{display:flex;gap:10px}.dates label{flex:1;min-width:0;font-size:11px;color:#6f6654}
+input{width:100%;background:#f2e9d8;border:1.5px solid rgba(0,0,0,.14);border-radius:8px;padding:10px;color:#2b2a26;font:16px 'DM Mono',monospace;margin-top:4px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #2d6cdf;outline-offset:2px}
+.rac{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+button{font-family:inherit;cursor:pointer}
+.rac button{background:#f2e9d8;border:1.5px solid rgba(0,0,0,.14);border-radius:20px;padding:8px 12px;font-size:12px;color:#2b2a26}
+.rac button.on{background:#2d6cdf;color:#fff;border-color:#2d6cdf}
+.liste{max-height:46vh;overflow:auto;margin-top:10px;border-top:1px solid rgba(0,0,0,.08)}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid rgba(0,0,0,.08);font-size:13px;cursor:pointer}
+.ch input{width:19px;height:19px;margin:0;flex-shrink:0;accent-color:#1e8e5a}
+.ch span{flex:1;min-width:0;overflow-wrap:anywhere}.ch b{font-weight:500;white-space:nowrap}
+.ch.on{background:#1e8e5a18}
+.vide{color:#6f6654;font-size:12px;padding:16px 4px;text-align:center;line-height:1.5}
+.total{font-family:'Syne',sans-serif;font-size:34px;font-weight:800;color:#1e8e5a;line-height:1.1}
+.pet{font-size:12px;color:#6f6654;line-height:1.5}
+h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6f6654;margin:20px 0 8px;font-weight:500}
+.lg{font-size:13px;margin-bottom:9px}.lg div:first-child{display:flex;justify-content:space-between;gap:10px}
+.lg b{font-weight:500;white-space:nowrap}.bar{height:6px;border-radius:3px;background:#2d6cdf;margin-top:4px;min-width:2px}
+.pied{position:fixed;left:0;right:0;bottom:0;background:#fffdf8;border-top:1.5px solid rgba(0,0,0,.12);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.pied div{max-width:620px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.pied span{flex:1;font-size:12px;line-height:1.4}
+.pied button{background:#1e8e5a;color:#fff;border:none;border-radius:10px;padding:13px 18px;font-size:13px;font-weight:500}
+.pied button:disabled{background:#8d8675;cursor:default}
+.err{color:#c0392b}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="haut"><div class="logo">⏱ Bilan des heures<br>par chantier</div><a class="retour" href="index.html">← Retour</a></div>
+  <div class="card">
+    <h2>1. Période</h2>
+    <div class="dates"><label>Du<input type="date" id="du"></label><label>Au<input type="date" id="au"></label></div>
+    <div class="rac" id="rac">
+      <button type="button" data-p="mois">Ce mois</button><button type="button" data-p="dernier">Mois dernier</button>
+      <button type="button" data-p="trois">3 mois</button><button type="button" data-p="annee">Cette année</button>
+      <button type="button" data-p="tout">Depuis le début</button>
+    </div>
+  </div>
+  <div class="card" style="--c:#1e8e5a">
+    <h2>2. Chantiers</h2>
+    <input type="search" id="q" placeholder="Rechercher un chantier" aria-label="Rechercher un chantier">
+    <div class="rac"><button type="button" id="tous">Tout cocher</button><button type="button" id="aucun">Tout décocher</button></div>
+    <div class="liste" id="liste"><div class="vide">Chargement…</div></div>
+  </div>
+  <div class="card" id="res" style="--c:#b5790a" hidden></div>
+</div>
+<div class="pied"><div><span id="info" aria-live="polite"></span><button type="button" id="xl" disabled>📊 Excel</button></div></div>
+
+<script>
+// ══ FIREBASE CONFIG (identique à index.html) ══
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyASl9qnu-poSZqp_9eUoDK0YbbjVYAnnz0",
+  authDomain: "oj-chantier.firebaseapp.com",
+  databaseURL: "https://oj-chantier-7ed1d-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "oj-chantier",
+  storageBucket: "oj-chantier.firebasestorage.app",
+  messagingSenderId: "212267939056",
+  appId: "1:212267939056:web:bf470ad83a6185671bfe35"
+};
+/* Même calcul que oj-site\bilan_chantier.py (tuile du lanceur).
+   Heures par demi-journée, 0 = lundi : le lanceur recopie le tableau de la
+   feuille ACCUEIL dans config/heuresJour ; valeurs de départ ci-dessous. */
+let HEURES = [[3.5,4],[4.5,4],[4.5,4],[4.5,4],[3,3],[4,3],[0,0]];
+const JOURS = ['LUN','MAR','MER','JEU','VEN','SAM','DIM'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fr = s => s.split('-').reverse().join('/');
+const fh = h => h.toLocaleString('fr-FR',{maximumFractionDigits:2})+' h';
+const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const absence = s => { const n=norm(s); return /^[._]/.test(n)||/^(rtt|conges?|feries?|sans solde|absent|absence|arret)\b/.test(n); };
+const parleHeures = o => /(^|\s)[+-]\s*\d|\d\s*h(\d|\b)|\d\s*heures?\b/i.test(o);
+const jourSem = s => (new Date(s+'T12:00:00').getDay()+6)%7;
+const tri = (a,b) => a.localeCompare(b,'fr',{sensitivity:'base',numeric:true});
+
+let LIGNES=[], PRET=false, coches=new Set(), parCh=new Map(), NOMS={};
+
+function construire(saisies){
+  const m=new Map(), graph={};
+  for(const cle in saisies){
+    if(cle==='MODELE') continue;
+    for(const d in saisies[cle]){
+      const e=saisies[cle][d]; if(!e||!/^\d{4}-\d\d-\d\d$/.test(d)) continue;
+      const comp=String(e.compagnon||cle.replace(/_/g,' ')).trim();
+      ['matin','apm'].forEach((p,i)=>{
+        const nom=String(e[p]||'').replace(/\s+/g,' ').trim();
+        if(!nom||absence(nom)) return;
+        const k=norm(nom), id=d+'|'+comp+'|'+k;
+        (graph[k]=graph[k]||{})[nom]=(graph[k][nom]||0)+1;
+        if(!m.has(id)) m.set(id,{d,comp,k,h:[null,null],obs:String(e.obs||'').trim()});
+        m.get(id).h[i]=HEURES[jourSem(d)][i];
+      });
+    }
+  }
+  for(const k in graph) NOMS[k]=Object.entries(graph[k]).sort((a,b)=>b[1]-a[1])[0][0];
+  return [...m.keys()].sort().map(i=>{const l=m.get(i); l.t=(l.h[0]||0)+(l.h[1]||0); return l;});
+}
+const periodeOk = () => $('du').value && $('au').value && $('du').value<=$('au').value;
+const periode = () => LIGNES.filter(l=>l.d>=$('du').value&&l.d<=$('au').value);
+const choisis = () => [...coches].filter(k=>parCh.has(k));
+const affiches = () => { const q=norm($('q').value).split(' ').filter(Boolean);
+  return [...parCh.keys()].filter(k=>q.every(x=>k.includes(x))).sort((a,b)=>tri(NOMS[a],NOMS[b])); };
+
+function recalculer(){
+  if(!PRET) return;
+  parCh=new Map();
+  if(periodeOk()) periode().forEach(l=>parCh.set(l.k,(parCh.get(l.k)||0)+l.t));
+  dessiner();
+}
+function dessiner(){
+  const a=affiches();
+  $('liste').innerHTML=a.length?a.map(k=>`<label class="ch${coches.has(k)?' on':''}"><input type="checkbox" data-k="${esc(k)}"${coches.has(k)?' checked':''}><span>${esc(NOMS[k])}</span><b>${fh(parCh.get(k))}</b></label>`).join('')
+    :`<div class="vide">${periodeOk()?'Aucun chantier trouvé sur cette période.':'Vérifie les deux dates.'}</div>`;
+  bilan();
+}
+function somme(ls,f){ const o=new Map(); ls.forEach(l=>{const k=f(l);o.set(k,(o.get(k)||0)+l.t);}); return [...o]; }
+function moisFr(m){ return new Date(m+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'}); }
+function bilan(){
+  const ks=choisis(), n=ks.length; $('xl').disabled=!n; $('res').hidden=!n;
+  if(!n){ $('info').textContent=periodeOk()?`${parCh.size} chantier(s) sur la période. Coche ceux que tu veux.`:'Période incorrecte'; return; }
+  const ls=periode().filter(l=>coches.has(l.k)), tot=ls.reduce((s,l)=>s+l.t,0);
+  $('info').innerHTML=`${n} chantier${n>1?'s':''} coché${n>1?'s':''}<br><b>${fh(tot)}</b>`;
+  const bloc=(t,r)=>{ const mx=Math.max(...r.map(x=>x[1]),1);
+    return `<h3>${t}</h3>`+r.map(([x,h])=>`<div class="lg"><div><span>${esc(x)}</span><b>${fh(h)} · ${tot?Math.round(h/tot*100):0} %</b></div><div class="bar" style="width:${h/mx*100}%"></div></div>`).join(''); };
+  const desc=(a,b)=>b[1]-a[1], obs=ls.filter(l=>parleHeures(l.obs)).length;
+  $('res').innerHTML=`<h2>3. Bilan</h2><div class="total">${fh(tot)}</div><div class="pet">du ${fr($('du').value)} au ${fr($('au').value)}</div>`+
+    (n>1?bloc('Par chantier',somme(ls,l=>NOMS[l.k]).sort(desc)):'')+
+    bloc('Par compagnon',somme(ls,l=>l.comp).sort(desc))+
+    bloc('Par mois',somme(ls,l=>l.d.slice(0,7)).sort().map(([m,h])=>[moisFr(m),h]))+
+    `<p class="pet" style="margin-top:16px">Les congés, RTT et absences ne comptent pas.${obs?` ${obs} observation(s) parlent d'heures (ex. « +1h30 ») et ne sont pas comptées : lignes orange de l'Excel.`:''}</p>`;
+}
+$('liste').addEventListener('change',e=>{ const k=e.target.dataset.k; if(k===undefined) return;
+  e.target.checked?coches.add(k):coches.delete(k); e.target.closest('.ch').classList.toggle('on',e.target.checked); bilan(); });
+$('q').oninput=dessiner;
+$('tous').onclick=()=>{affiches().forEach(k=>coches.add(k));dessiner();};
+$('aucun').onclick=()=>{coches.clear();dessiner();};
+function raccourci(p){
+  const a=new Date(), y=a.getFullYear(), m=a.getMonth(); let d,f;
+  if(p==='mois'){d=new Date(y,m,1);f=new Date(y,m+1,0);}
+  else if(p==='dernier'){d=new Date(y,m-1,1);f=new Date(y,m,0);}
+  else if(p==='trois'){d=new Date(y,m-2,1);f=new Date(y,m+1,0);}
+  else if(p==='annee'){d=new Date(y,0,1);f=new Date(y,11,31);}
+  else { if(!LIGNES.length) return; $('du').value=LIGNES[0].d; $('au').value=LIGNES[LIGNES.length-1].d; }
+  if(d){$('du').value=iso(d);$('au').value=iso(f);}
+  document.querySelectorAll('#rac button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  recalculer();
+}
+$('rac').onclick=e=>{const b=e.target.closest('button');if(b)raccourci(b.dataset.p);};
+['du','au'].forEach(i=>$(i).onchange=()=>{document.querySelectorAll('#rac button').forEach(b=>b.classList.remove('on'));recalculer();});
+
+// ══ EXCEL ══ même présentation que le bilan du lanceur
+function script(src){return new Promise((ok,non)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=non;document.head.appendChild(s);});}
+async function classeur(){
+  const ls=periode().filter(l=>coches.has(l.k)), du=$('du').value, au=$('au').value;
+  const chs=[...new Set(ls.map(l=>NOMS[l.k]))].sort(tri), comps=[...new Set(ls.map(l=>l.comp))].sort(), mois=[...new Set(ls.map(l=>l.d.slice(0,7)))].sort();
+  const wb=new ExcelJS.Workbook(); wb.calcProperties.fullCalcOnLoad=true;
+  const pg=(o)=>({views:[Object.assign({showGridLines:false},o)],pageSetup:{paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+  const ws=wb.addWorksheet('Bilan',pg({}));
+  const wx=chs.length>1?wb.addWorksheet('Chantier x compagnon',pg({state:'frozen',xSplit:2,ySplit:1})):null;
+  const wd=wb.addWorksheet('Détail',pg({state:'frozen',ySplit:1}));
+  [wx,wd].forEach(w=>{if(w)w.pageSetup.orientation='landscape';});
+  const FH='#,##0.0#;-#,##0.0#;"-"', fond=c=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+c}});
+  const pol=o=>Object.assign({name:'Arial',size:10},o), coul=c=>({argb:'FF'+c}), trait={bottom:{style:'thin',color:coul('D0D7E2')}}, mil={horizontal:'center',vertical:'middle',wrapText:true};
+  const L=n=>{let s='';while(n){s=String.fromCharCode(65+(n-1)%26)+s;n=Math.floor((n-1)/26);}return s;};
+  const F=(f,r)=>({formula:f,result:r}), date=s=>new Date(s+'T00:00:00Z');
+  const tete=(w,r,t)=>t.forEach((x,j)=>{const c=w.getCell(r,j+1);c.value=x;c.font=pol({bold:true,color:coul('2C3E6B')});c.fill=fond('BDD7EE');c.alignment=j?mil:{vertical:'middle'};});
+  // Détail
+  tete(wd,1,['Date','Jour','Compagnon','Chantier','Matin (h)','Après-midi (h)','Total (h)','Observations']); wd.getRow(1).height=30;
+  let nObs=0;
+  ls.forEach((l,i)=>{ const r=i+2, al=parleHeures(l.obs); if(al)nObs++;
+    [date(l.d),JOURS[jourSem(l.d)],l.comp,NOMS[l.k],l.h[0],l.h[1],F(`SUM(E${r}:F${r})`,l.t),l.obs||null].forEach((v,j)=>{
+      const c=wd.getCell(r,j+1); c.value=v; c.border=trait; c.font=pol(j===4||j===5?{color:coul('0000FF')}:j===6?{bold:true}:{});
+      if(j===0)c.numFmt='dd/mm/yyyy'; if(j>=4&&j<=6)c.numFmt=FH;
+      c.alignment=[0,1,4,5,6].includes(j)?{horizontal:'center',vertical:'top'}:{vertical:'top',wrapText:j===7};
+      if(al)c.fill=fond('FCE4B8'); }); });
+  [12,7,30,32,10,12,10,60].forEach((w,j)=>wd.getColumn(j+1).width=w);
+  const der=ls.length+1; wd.autoFilter=`A1:H${der}`;
+  const R=c=>`'Détail'!$${c}$2:$${c}$${der}`;
+  // Bilan
+  const tot=ls.reduce((s,l)=>s+l.t,0);
+  ws.mergeCells('A1:E1'); const t=ws.getCell('A1');
+  t.value='BILAN DES HEURES  -  '+(chs.length===parCh.size&&chs.length>1?'TOUS LES CHANTIERS':chs.length<=4?chs.join(' + '):chs.length+' CHANTIERS');
+  t.font=pol({bold:true,size:14,color:coul('FFFFFF')}); t.fill=fond('2C3E6B'); t.alignment={vertical:'middle',wrapText:true,indent:1}; ws.getRow(1).height=42;
+  [['Période',`du ${fr(du)} au ${fr(au)}`],['Total des heures',F(`SUM(${R('G')})`,tot)],['Nombre de compagnons',comps.length]].forEach(([a,b],i)=>{
+    const x=ws.getCell(3+i,1), y=ws.getCell(3+i,2); x.value=a; x.font=pol({bold:true,color:coul('2C3E6B')}); y.value=b; y.alignment={horizontal:'left'};
+    y.font=pol(i===1?{bold:true,size:14,color:coul('27AE60')}:{bold:true}); if(i===1)y.numFmt=FH; });
+  let lig=7;
+  const bloc=(titre,col,vals,test,crit,fmt)=>{
+    for(let j=1;j<=5;j++)ws.getCell(lig,j).fill=fond('2C3E6B'); const c0=ws.getCell(lig,1); c0.value=titre; c0.font=pol({bold:true,size:11,color:coul('FFFFFF')});
+    tete(ws,lig+1,[col,'Matin (h)','Après-midi (h)','Total (h)','%']); const deb=lig+2, fin=deb+vals.length; let sm=0,sa=0;
+    vals.forEach((v,i)=>{ const r=deb+i, x=ls.filter(l=>test(l,v)), m=x.reduce((s,l)=>s+(l.h[0]||0),0), a=x.reduce((s,l)=>s+(l.h[1]||0),0); sm+=m; sa+=a;
+      const c=ws.getCell(r,1); c.value=fmt?date(v+'-01'):v; c.font=pol({}); c.alignment={horizontal:'left'}; if(fmt)c.numFmt=fmt;
+      ws.getCell(r,2).value=F(`SUMIFS(${R('E')},${crit('$A'+r)})`,m); ws.getCell(r,3).value=F(`SUMIFS(${R('F')},${crit('$A'+r)})`,a);
+      ws.getCell(r,4).value=F(`B${r}+C${r}`,m+a); ws.getCell(r,5).value=F(`IF($D$${fin}=0,0,D${r}/$D$${fin})`,tot?(m+a)/tot:0);
+      for(let j=1;j<=5;j++)ws.getCell(r,j).border=trait; });
+    ws.getCell(fin,1).value='TOTAL'; [sm,sa,sm+sa,tot?1:0].forEach((v,j)=>ws.getCell(fin,j+2).value=F(`SUM(${L(j+2)}${deb}:${L(j+2)}${fin-1})`,v));
+    for(let r=deb;r<=fin;r++)for(let j=1;j<=5;j++){ const c=ws.getCell(r,j); if(j>1){c.numFmt=j===5?'0.0%':FH;c.alignment={horizontal:'center'};c.font=pol(j===4?{bold:true}:{});}
+      if(r===fin){c.font=pol({bold:true,color:coul('FFFFFF')});c.fill=fond('27AE60');} }
+    lig=fin+2; };
+  if(wx) bloc('PAR CHANTIER','Chantier',chs,(l,v)=>NOMS[l.k]===v,a=>`${R('D')},${a}`);
+  bloc('PAR COMPAGNON','Compagnon',comps,(l,v)=>l.comp===v,a=>`${R('C')},${a}`);
+  bloc('PAR MOIS','Mois',mois,(l,v)=>l.d.slice(0,7)===v,a=>`${R('A')},">="&${a},${R('A')},"<"&EDATE(${a},1)`,'[$-40C]mmmm yyyy');
+  const notes=['Heures par demi-journée (feuille ACCUEIL, matin + après-midi) : '+HEURES.slice(0,6).map((h,i)=>`${JOURS[i]} ${h[0]}+${h[1]}`.replace(/\./g,',')).join('  ·  '),
+    "Pour corriger une durée, modifiez les heures en bleu dans l'onglet Détail : le bilan se recalcule."];
+  if(nObs) notes.push(`${nObs} observation(s) parlent d'heures (ex. « +1h30 ») : elles ne sont PAS comptées. Ce sont les lignes orange de l'onglet Détail.`);
+  notes.forEach(n=>{ws.mergeCells(lig,1,lig,5);const c=ws.getCell(lig,1);c.value=n;c.font=pol({size:9,italic:true,color:coul('595959')});c.alignment={wrapText:true,vertical:'top'};ws.getRow(lig).height=26;lig++;});
+  [36,14,15,13,10].forEach((w,j)=>ws.getColumn(j+1).width=w);
+  if(wx){ tete(wx,1,['Chantier','TOTAL (h)',...comps]); wx.getRow(1).height=45; const fin=chs.length+2, dc=comps.length+2, sc=comps.map(()=>0);
+    chs.forEach((ch,i)=>{const r=i+2, v=comps.map((c,j)=>{const h=ls.filter(l=>NOMS[l.k]===ch&&l.comp===c).reduce((s,l)=>s+l.t,0);sc[j]+=h;return h;});
+      wx.getCell(r,1).value=ch; wx.getCell(r,2).value=F(`SUM(C${r}:${L(dc)}${r})`,v.reduce((a,b)=>a+b,0));
+      v.forEach((h,j)=>wx.getCell(r,j+3).value=F(`SUMIFS(${R('G')},${R('D')},$A${r},${R('C')},${L(j+3)}$1)`,h));});
+    wx.getCell(fin,1).value='TOTAL'; [tot,...sc].forEach((v,j)=>wx.getCell(fin,j+2).value=F(`SUM(${L(j+2)}2:${L(j+2)}${fin-1})`,v));
+    for(let r=2;r<=fin;r++)for(let j=1;j<=dc;j++){const c=wx.getCell(r,j);c.border=trait;c.font=pol(r===fin?{bold:true,color:coul('FFFFFF')}:j===2?{bold:true}:{});if(r===fin)c.fill=fond('27AE60');if(j>1){c.numFmt=FH;c.alignment={horizontal:'center'};}}
+    wx.getColumn(1).width=34; for(let j=2;j<=dc;j++)wx.getColumn(j).width=15; }
+  const titre=chs.length===1?chs[0]:chs.length===parCh.size?'tous_chantiers':`${chs[0]}_et_${chs.length-1}_autre${chs.length>2?'s':''}`;
+  return {octets:await wb.xlsx.writeBuffer(), nom:`Bilan_${titre.replace(/[^\p{L}\p{N}._-]+/gu,'_').replace(/^[_.]+|[_.]+$/g,'').slice(0,60)}_${du}_au_${au}.xlsx`};
+}
+
+$('xl').onclick=async()=>{
+  const b=$('xl'); b.disabled=true; b.textContent='Création…';
+  try{
+    if(!window.ExcelJS) await script('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js').catch(()=>script('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'));
+    const {octets,nom}=await classeur(), type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const f=new File([octets],nom,{type});
+    const mobile=/iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    let fait=false;
+    if(mobile&&navigator.canShare&&navigator.canShare({files:[f]})){
+      try{ await navigator.share({files:[f]}); fait=true; }catch(e){ fait=e.name==='AbortError'; }
+    }
+    if(!fait){ const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
+  }catch(e){ console.error(e); $('info').innerHTML='<span class="err">Excel impossible pour le moment : vérifie la connexion.</span>'; }
+  b.disabled=false; b.textContent='📊 Excel';
+};
+
+(async function(){
+  raccourci('mois');
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    if(!(await ACCES.bureau())) return;           // appareil non autorisé (acces.js)
+    const db=firebase.database();
+    const [h,s]=await Promise.all([db.ref('config/heuresJour').once('value').catch(()=>null),db.ref('saisies').once('value')]);
+    const v=h&&h.val(); if(Array.isArray(v)&&v.length>=6) HEURES=[0,1,2,3,4,5,6].map(i=>[+((v[i]||[])[0]||0),+((v[i]||[])[1]||0)]);
+    LIGNES=construire(s.val()||{}); PRET=true; recalculer();
+  }catch(e){ console.error(e); $('liste').innerHTML='<div class="vide err">Chargement impossible. Vérifie la connexion internet puis recharge la page.</div>'; }
+})();
+</script>
+</body>
+</html>
