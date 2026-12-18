@@ -11,6 +11,8 @@
  *
  * Utilisé par index.html, absences.html, bilan.html (ACCES.bureau)
  * et par les fiches compagnons, via notif.js (ACCES.fiche).
+ * Les pages du bureau restent masquées (classe « acc-ferme » sur <html>) tant que
+ * l'appareil n'est pas autorisé, que la base soit fermée ou non.
  * Les règles Firebase se préparent / s'activent depuis le lanceur (« Accès appareils »).
  */
 (function () {
@@ -86,14 +88,13 @@
   }
 
   // ── Écran de demande ───────────────────────────────────────
-  var CSS = '#accVoile{position:fixed;inset:0;z-index:5000;background:rgba(43,42,38,.55);display:flex;align-items:center;justify-content:center;padding:18px;font-family:"DM Mono",monospace}' +
-    '#accVoile.dur{background:#f2e9d8}' +
+  var CSS = '#accVoile{position:fixed;inset:0;z-index:5000;background:#f2e9d8;display:flex;align-items:center;justify-content:center;padding:18px;font-family:"DM Mono",monospace}' +
     '#accVoile .b,#accPan .b{background:#fffdf8;color:#2b2a26;border:1.5px solid rgba(0,0,0,.12);border-top:4px solid #b5790a;border-radius:14px;padding:20px;width:100%;max-width:400px;font-size:13px;line-height:1.5;color-scheme:light}' +
     '#accVoile h2,#accPan h2{font-family:Syne,sans-serif;font-size:18px;margin:0 0 8px;color:#b5790a}' +
     '#accVoile input{width:100%;box-sizing:border-box;background:#f2e9d8;border:1.5px solid rgba(0,0,0,.16);border-radius:8px;padding:11px;font:16px "DM Mono",monospace;color:#2b2a26;margin:12px 0 0}' +
     '#accVoile button,#accPan button{font-family:inherit;font-size:12px;border-radius:8px;padding:9px 12px;border:none;cursor:pointer;background:#b5790a;color:#fff}' +
     '#accVoile .bt{display:flex;gap:8px;margin-top:14px}#accVoile .bt .go{flex:1}' +
-    '#accVoile button.sec,#accPan button.sec{background:transparent;color:#6f6654;border:1.5px solid rgba(0,0,0,.18)}' +
+    '#accPan button.sec{background:transparent;color:#6f6654;border:1.5px solid rgba(0,0,0,.18)}' +
     '#accVoile .pe{font-size:11px;color:#6f6654;margin-top:10px}' +
     '#accPan{position:fixed;inset:0;z-index:4000;background:rgba(43,42,38,.55);overflow:auto;padding:18px 12px;font-family:"DM Mono",monospace}' +
     '#accPan .b{max-width:560px;margin:0 auto}' +
@@ -112,33 +113,31 @@
   }
   function fermerVoile() { var v = $('accVoile'); if (v) v.remove(); }
 
-  /* o : { dur, envoye, demanderNom, envoyer(nom) } */
+  /* o : { envoye, demanderNom, envoyer(nom) } */
   function voile(o) {
     style(); fermerVoile();
     var v = document.createElement('div');
-    v.id = 'accVoile'; if (o.dur) v.className = 'dur';
-    var titre = !uid ? 'Connexion impossible' : o.envoye ? 'Demande envoyée' : o.dur ? 'Accès protégé' : 'Autoriser cet appareil';
-    var texte = !uid ? 'Cet appareil n\'a pas pu s\'identifier. Vérifie ta connexion internet puis recharge la page.'
+    v.id = 'accVoile';
+    var titre = !uid ? 'Connexion impossible' : o.envoye ? 'Demande envoyée' : 'Accès protégé';
+    var texte = !uid ? /configuration-not-found|operation-not-allowed|admin-restricted/.test(erreurAuth)
+        ? 'Les demandes d\'accès ne sont pas encore activées. Olivier : dans la console Firebase, ouvre Authentication, puis active la connexion « Anonyme ».'
+        : 'Cet appareil n\'a pas pu s\'identifier. Vérifie ta connexion internet puis recharge la page.'
       : o.envoye ? 'Olivier doit autoriser cet appareil. La page s\'ouvrira toute seule dès que ce sera fait.'
-      : o.dur ? 'Indique ton nom et demande l\'accès : Olivier le validera.'
-      : 'Bientôt, seuls les appareils autorisés pourront ouvrir cette page. Indique ton nom pour qu\'Olivier autorise cet appareil.';
+      : (o.demanderNom ? 'Indique ton nom et demande' : 'Demande') + ' l\'accès : Olivier le validera.';
     v.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-labelledby="accT"><h2 id="accT">🔐 ' + titre + '</h2><div>' + texte + '</div>' +
       (uid && o.demanderNom && !o.envoye ? '<input id="accNom" aria-label="Ton nom" placeholder="Ton prénom et ton nom" maxlength="60">' : '') +
       '<div class="bt">' + (!uid ? '<button type="button" class="go" id="accRe">Recharger</button>'
         : !o.envoye ? '<button type="button" class="go" id="accGo">Demander l\'accès</button>' : '') +
-      (o.dur ? '' : '<button type="button" class="sec" id="accPlus">Plus tard</button>') + '</div>' +
+      '</div>' +
       '<div class="pe" id="accErr">' + esc(appareil()) + (!uid && erreurAuth ? ' · ' + esc(erreurAuth) : '') + '</div></div>';
     document.body.appendChild(v);
     if ($('accRe')) $('accRe').onclick = function () { location.reload(); };
-    if ($('accPlus')) $('accPlus').onclick = function () {
-      try { sessionStorage.setItem('oj_acces_plus_tard', '1'); } catch (e) {} fermerVoile();
-    };
     if ($('accNom')) { $('accNom').value = lireLocal(CLE_NOM); $('accNom').onkeydown = function (e) { if (e.key === 'Enter') $('accGo').click(); }; }
     if ($('accGo')) $('accGo').onclick = async function () {
       var n = $('accNom') ? $('accNom').value.trim() : '';
       if ($('accNom') && n.length < 2) { $('accErr').textContent = 'Indique ton nom.'; $('accNom').focus(); return; }
       this.disabled = true;
-      try { await o.envoyer(n); if (o.dur) voile(Object.assign({}, o, { envoye: true })); else fermerVoile(); }
+      try { await o.envoyer(n); voile(Object.assign({}, o, { envoye: true })); }
       catch (e) { this.disabled = false; $('accErr').textContent = 'Envoi impossible : ' + (e.code || e.message); }
     };
   }
@@ -157,24 +156,18 @@
   async function bureau() {
     await identifier();
     await lireMoi();
-    if (moi && (moi.admin || moi.bureau)) { ecrireLocal('oj_admin', '1'); return true; }
-    var ferme = await refuse('compagnons');
+    if (moi && (moi.admin || moi.bureau)) { ecrireLocal('oj_admin', '1'); document.documentElement.classList.remove('acc-ferme'); return true; }
     var dem = null;
     if (uid) { try { dem = (await delai(base().ref(DEM + '/' + uid).once('value'), 6000)).val(); } catch (e) {} }
-    var envoyer = async function (nom) {
-      ecrireLocal(CLE_NOM, nom);
-      await delai(base().ref(DEM + '/' + uid).update({ nom: nom, dev: appareil(), at: Date.now(), bureau: true }), 8000);
-    };
-    var deja = !!(dem && dem.bureau);
-    if (ferme) {
-      voile({ dur: true, envoye: deja, demanderNom: true, envoyer: envoyer });
-      attendreAutorisation('');
-      return false;
-    }
-    var plusTard = false;
-    try { plusTard = !!sessionStorage.getItem('oj_acces_plus_tard'); } catch (e) {}
-    if (uid && !deja && !plusTard) voile({ demanderNom: true, envoyer: envoyer });
-    return true;
+    voile({
+      envoye: !!(dem && dem.bureau), demanderNom: true,
+      envoyer: async function (nom) {
+        ecrireLocal(CLE_NOM, nom);
+        await delai(base().ref(DEM + '/' + uid).update({ nom: nom, dev: appareil(), at: Date.now(), bureau: true }), 8000);
+      }
+    });
+    attendreAutorisation('');
+    return false;
   }
 
   // ── Fiche d'un compagnon ───────────────────────────────────
@@ -192,7 +185,7 @@
     // Demande envoyée toute seule (pas depuis les appareils du bureau, qui regardent toutes les fiches)
     if (uid && lireLocal('oj_admin') !== '1') { try { await envoyer(); envoye = true; } catch (e) {} }
     if (!(await refuse('saisies/' + k))) return true;
-    voile({ dur: true, envoye: envoye, envoyer: envoyer });
+    voile({ envoye: envoye, envoyer: envoyer });
     attendreAutorisation(k);
     return false;
   }
