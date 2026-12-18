@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="acc-ferme">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +8,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<style>.acc-ferme body>*:not(#accVoile){display:none!important}.acc-ferme body::before{content:"Vérification de l'accès… Si ça dure, recharge la page.";margin:auto;padding:24px;text-align:center;color:#6f6654}</style>
 <script src="acces.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -42,12 +43,23 @@ h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6f6654;marg
 .pied button{background:#1e8e5a;color:#fff;border:none;border-radius:10px;padding:13px 18px;font-size:13px;font-weight:500}
 .pied button:disabled{background:#8d8675;cursor:default}
 .err{color:#c0392b}
+/* Téléphone : deux onglets (Chantiers / Bilan), pas d'Excel */
+.onglets{display:none}
+.tel .onglets{display:flex;gap:8px;margin-bottom:16px}
+.onglets button{flex:1;background:#fffdf8;border:1.5px solid rgba(0,0,0,.16);border-radius:10px;padding:13px 8px;font-size:13px;color:#6f6654}
+.onglets button[aria-selected=true]{background:#b5790a;border-color:#b5790a;color:#fff;font-weight:500}
+.tel .choix{display:block}.tel.vue-bilan .choix,.tel:not(.vue-bilan) #res,.tel.vue-bilan .pied{display:none}
+.tel.vue-bilan body{padding-bottom:30px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="haut"><div class="logo">⏱ Bilan des heures<br>par chantier</div><a class="retour" href="index.html">← Retour</a></div>
-  <div class="card">
+  <div class="onglets" role="tablist">
+    <button type="button" role="tab" id="og1" aria-selected="true">Chantiers</button>
+    <button type="button" role="tab" id="og2" aria-selected="false">📊 Bilan</button>
+  </div>
+  <div class="card choix">
     <h2>1. Période</h2>
     <div class="dates"><label>Du<input type="date" id="du"></label><label>Au<input type="date" id="au"></label></div>
     <div class="rac" id="rac">
@@ -56,7 +68,7 @@ h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6f6654;marg
       <button type="button" data-p="tout">Depuis le début</button>
     </div>
   </div>
-  <div class="card" style="--c:#1e8e5a">
+  <div class="card choix" style="--c:#1e8e5a">
     <h2>2. Chantiers</h2>
     <input type="search" id="q" placeholder="Rechercher un chantier" aria-label="Rechercher un chantier">
     <div class="rac"><button type="button" id="tous">Tout cocher</button><button type="button" id="aucun">Tout décocher</button></div>
@@ -92,6 +104,18 @@ const absence = s => { const n=norm(s); return /^[._]/.test(n)||/^(rtt|conges?|f
 const parleHeures = o => /(^|\s)[+-]\s*\d|\d\s*h(\d|\b)|\d\s*heures?\b/i.test(o);
 const jourSem = s => (new Date(s+'T12:00:00').getDay()+6)%7;
 const tri = (a,b) => a.localeCompare(b,'fr',{sensitivity:'base',numeric:true});
+
+// Sur téléphone : le bilan s'ouvre dans son onglet, sans Excel
+const TEL = /iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const BOUTON = TEL ? 'Voir le bilan' : '📊 Excel';
+document.documentElement.classList.toggle('tel',TEL);
+$('xl').textContent=BOUTON;
+function onglet(bilan){
+  document.documentElement.classList.toggle('vue-bilan',bilan);
+  $('og1').setAttribute('aria-selected',!bilan); $('og2').setAttribute('aria-selected',bilan);
+  scrollTo(0,0);
+}
+$('og1').onclick=()=>onglet(false); $('og2').onclick=()=>onglet(true);
 
 let LIGNES=[], PRET=false, coches=new Set(), parCh=new Map(), NOMS={};
 
@@ -136,18 +160,18 @@ function dessiner(){
 function somme(ls,f){ const o=new Map(); ls.forEach(l=>{const k=f(l);o.set(k,(o.get(k)||0)+l.t);}); return [...o]; }
 function moisFr(m){ return new Date(m+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'}); }
 function bilan(){
-  const ks=choisis(), n=ks.length; $('xl').disabled=!n; $('res').hidden=!n;
-  if(!n){ $('info').textContent=periodeOk()?`${parCh.size} chantier(s) sur la période. Coche ceux que tu veux.`:'Période incorrecte'; return; }
+  const ks=choisis(), n=ks.length; $('xl').disabled=!n; $('res').hidden=!n&&!TEL;
+  if(!n){ $('res').innerHTML='<h2>Bilan</h2><div class="vide">Coche au moins un chantier dans l\'onglet « Chantiers ».</div>'; $('info').textContent=periodeOk()?`${parCh.size} chantier(s) sur la période. Coche ceux que tu veux.`:'Période incorrecte'; return; }
   const ls=periode().filter(l=>coches.has(l.k)), tot=ls.reduce((s,l)=>s+l.t,0);
   $('info').innerHTML=`${n} chantier${n>1?'s':''} coché${n>1?'s':''}<br><b>${fh(tot)}</b>`;
   const bloc=(t,r)=>{ const mx=Math.max(...r.map(x=>x[1]),1);
     return `<h3>${t}</h3>`+r.map(([x,h])=>`<div class="lg"><div><span>${esc(x)}</span><b>${fh(h)} · ${tot?Math.round(h/tot*100):0} %</b></div><div class="bar" style="width:${h/mx*100}%"></div></div>`).join(''); };
   const desc=(a,b)=>b[1]-a[1], obs=ls.filter(l=>parleHeures(l.obs)).length;
-  $('res').innerHTML=`<h2>3. Bilan</h2><div class="total">${fh(tot)}</div><div class="pet">du ${fr($('du').value)} au ${fr($('au').value)}</div>`+
+  $('res').innerHTML=`<h2>${TEL?'Bilan'+(n===1?' · '+esc(NOMS[ks[0]]):''):'3. Bilan'}</h2><div class="total">${fh(tot)}</div><div class="pet">du ${fr($('du').value)} au ${fr($('au').value)}</div>`+
     (n>1?bloc('Par chantier',somme(ls,l=>NOMS[l.k]).sort(desc)):'')+
     bloc('Par compagnon',somme(ls,l=>l.comp).sort(desc))+
     bloc('Par mois',somme(ls,l=>l.d.slice(0,7)).sort().map(([m,h])=>[moisFr(m),h]))+
-    `<p class="pet" style="margin-top:16px">Les congés, RTT et absences ne comptent pas.${obs?` ${obs} observation(s) parlent d'heures (ex. « +1h30 ») et ne sont pas comptées : lignes orange de l'Excel.`:''}</p>`;
+    `<p class="pet" style="margin-top:16px">Les congés, RTT et absences ne comptent pas.${obs?` ${obs} observation(s) parlent d'heures (ex. « +1h30 ») et ne sont pas comptées${TEL?'':' : lignes orange de l\'Excel'}.`:''}</p>`;
 }
 $('liste').addEventListener('change',e=>{ const k=e.target.dataset.k; if(k===undefined) return;
   e.target.checked?coches.add(k):coches.delete(k); e.target.closest('.ch').classList.toggle('on',e.target.checked); bilan(); });
@@ -237,19 +261,15 @@ async function classeur(){
 }
 
 $('xl').onclick=async()=>{
+  if(TEL){ onglet(true); return; }
   const b=$('xl'); b.disabled=true; b.textContent='Création…';
   try{
     if(!window.ExcelJS) await script('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js').catch(()=>script('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'));
     const {octets,nom}=await classeur(), type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const f=new File([octets],nom,{type});
-    const mobile=/iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    let fait=false;
-    if(mobile&&navigator.canShare&&navigator.canShare({files:[f]})){
-      try{ await navigator.share({files:[f]}); fait=true; }catch(e){ fait=e.name==='AbortError'; }
-    }
-    if(!fait){ const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   }catch(e){ console.error(e); $('info').innerHTML='<span class="err">Excel impossible pour le moment : vérifie la connexion.</span>'; }
-  b.disabled=false; b.textContent='📊 Excel';
+  b.disabled=false; b.textContent=BOUTON;
 };
 
 (async function(){
