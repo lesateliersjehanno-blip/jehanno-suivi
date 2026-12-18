@@ -367,6 +367,10 @@
     base().ref(BLO).on('value', function (s) { B = s.val() || {}; dessiner(); }, function () {});
     base().ref(DEM).on('value', function (s) { D = s.val() || {}; dessiner(); }, function () {});
     dessiner();
+    // Notification « demande d'accès » touchée : le panneau s'ouvre directement
+    var direct = function () { if (location.hash === '#acces') { ouvrirPanneau(); vue = 'dem'; dessiner(); } };
+    window.addEventListener('hashchange', direct);
+    direct();
   }
 
   window.ACCES = { bureau: bureau, fiche: fiche, panneauAdmin: panneauAdmin };
