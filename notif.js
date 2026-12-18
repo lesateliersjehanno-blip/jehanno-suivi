@@ -257,6 +257,34 @@
     });
   }
 
+  // ── Appareil autorisé (acces.js) ───────────────────────────
+  // La fiche appelle initFirebase() au chargement : on identifie d'abord l'appareil.
+  // Sans connexion, la fiche s'ouvre comme avant.
+  function brancherAcces() {
+    var origine = window.initFirebase;
+    if (typeof origine !== 'function') return;
+    window.initFirebase = async function () {
+      var v = document.createElement('div');   // évite une saisie avant la connexion
+      v.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(28,32,51,.55);color:#fff;display:flex;align-items:center;justify-content:center;font:14px "DM Mono",monospace';
+      v.textContent = 'Connexion…';
+      document.body.appendChild(v);
+      var ok = true;
+      try {
+        if (!window.ACCES) await new Promise(function (oui, non) {
+          var s = document.createElement('script');
+          s.src = 'acces.js'; s.onload = oui; s.onerror = non;
+          document.head.appendChild(s);
+          setTimeout(non, 6000);
+        });
+        firebase.initializeApp(FIREBASE_CONFIG);
+        ok = await ACCES.fiche(utilisateur());
+      } catch (e) {}
+      v.remove();
+      if (ok) return origine();
+    };
+  }
+  brancherAcces();
+
   // ── Démarrage ──────────────────────────────────────────────
   function demarrer() {
     // Appareil d'Olivier (il ouvre l'index) : ni bandeau, ni cloche, ni inscription
