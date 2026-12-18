@@ -52,7 +52,7 @@
   }
 
   function enregistrer(demander) {
-    var a = app(), db = firebase.database(a), vapid, reg, messaging;
+    var a = app(), db = firebase.database(), vapid, reg, messaging;   // base : appli principale (appareil identifié)
     return db.ref('config/vapidKey').once('value').then(function (s) {
       vapid = s.val();
       if (!vapid) throw new Error('Clé Web Push absente (à saisir dans le lanceur)');
@@ -102,7 +102,7 @@
   }
 
   function demarrer() {
-    var barre = document.querySelector('.filter-bar');
+    var barre = document.querySelector('.outils') || document.querySelector('.filter-bar');
     if (!barre || !window.firebase) return;
     bouton = document.createElement('button');
     bouton.type = 'button';
@@ -113,7 +113,7 @@
     barre.appendChild(bouton);
     majBouton();
     // Déjà activé : jeton remis à jour discrètement
-    if (actif() && !(estIOS && !estAppli)) enregistrer(false).catch(function () {});
+    if (actif() && !(estIOS && !estAppli)) setTimeout(function () { enregistrer(false).catch(function () {}); }, 6000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
