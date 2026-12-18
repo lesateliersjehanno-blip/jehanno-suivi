@@ -3,7 +3,8 @@
  * Ajoute un bouton « 🔔 Récap » à côté de « Absences » dans l'index.
  * Quand Olivier l'active sur un appareil (PC ou iPhone), cet appareil reçoit,
  * après chaque envoi de rappels, une notification qui récapitule
- * quels compagnons ont été relancés.
+ * quels compagnons ont été relancés, et une notification à chaque demande
+ * d'accès (administrateurs seulement).
  * Les appareils sont rangés dans Firebase : notifAdmin/<id>.
  */
 (function () {
@@ -70,6 +71,7 @@
       if (!jeton) throw new Error('Pas de jeton');
       return db.ref('notifAdmin/' + hacher(jeton)).set({
         token: jeton,
+        uid: (firebase.auth && firebase.auth().currentUser || {}).uid || null,   // pour n'avertir que les administrateurs
         date: new Date().toISOString(),
         appareil: navigator.userAgent.slice(0, 160)
       });
@@ -81,7 +83,7 @@
 
   function clic() {
     if (actif()) {
-      alert('Cet appareil reçoit déjà le récap des rappels.');
+      alert('Cet appareil reçoit déjà le récap des rappels et les demandes d\'accès.');
       return;
     }
     if (location.protocol === 'file:') {
@@ -95,7 +97,7 @@
       return;
     }
     enregistrer(true).then(function () {
-      alert('✅ Récap activé : cet appareil recevra la liste des compagnons relancés après chaque envoi.');
+      alert('✅ Notifications activées : cet appareil recevra le récap des rappels et, si tu es administrateur, les demandes d\'accès.');
     }).catch(function (e) {
       alert('Activation impossible : ' + ((e && e.message) || e));
     });
