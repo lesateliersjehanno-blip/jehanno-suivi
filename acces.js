@@ -9,6 +9,8 @@
  *     bureau : voit Suivi Temps, absences et bilan
  *     cles   : fiches accessibles ({ NOM_PRENOM: true })
  *
+ *   suivi_bloques/<NOM_PRENOM> : fiche bloquée par l'administrateur { at }
+ *
  * Utilisé par index.html, absences.html, bilan.html (ACCES.bureau)
  * et par les fiches compagnons, via notif.js (ACCES.fiche).
  * Les pages du bureau restent masquées (classe « acc-ferme » sur <html>) tant que
@@ -19,7 +21,7 @@
   'use strict';
 
   var AUTH_JS = 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js';
-  var DEM = 'suivi_demandes', ACC = 'suivi_acces', CLE_NOM = 'oj_acces_nom';
+  var DEM = 'suivi_demandes', ACC = 'suivi_acces', BLO = 'suivi_bloques', CLE_NOM = 'oj_acces_nom';
   var uid = null, moi = null, erreurAuth = '';
 
   function $(id) { return document.getElementById(id); }
@@ -105,6 +107,9 @@
     '#accPan .l small{display:block;color:#6f6654;font-size:11px}#accPan .l .al{color:#c0392b}' +
     '#accPan .l .bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}' +
     '#accPan button.ok{background:#1e8e5a}#accPan button.vio{background:#7b4fc9}#accPan button.non{background:transparent;color:#c0392b;border:1.5px solid #c0392b}' +
+    '#accPan .og{display:flex;gap:6px;margin-top:12px}#accPan .og button{flex:1;padding:11px 4px;background:#f2e9d8;color:#6f6654}#accPan .og button[aria-selected=true]{background:#b5790a;color:#fff}' +
+    '#accCh{width:100%;box-sizing:border-box;background:#f2e9d8;border:1.5px solid rgba(0,0,0,.16);border-radius:8px;padding:10px;font:16px "DM Mono",monospace;color:#2b2a26;margin-top:12px}#accCh[hidden]{display:none}' +
+    '#accPan .l.blo{border-left-color:#c0392b}#accPan .l.rien{border-left-color:#b8ad97}#accPan .l .ve{color:#1a7a4d}#accPan .l .or{color:#8a5c06}' +
     '#accPan .vide{color:#6f6654;font-size:12px}' +
     '.acc-pt{display:inline-block;min-width:18px;border-radius:9px;background:#c0392b;color:#fff;font-size:10px;line-height:18px;text-align:center;padding:0 4px}';
   function style() {
@@ -118,15 +123,15 @@
     style(); fermerVoile();
     var v = document.createElement('div');
     v.id = 'accVoile';
-    var titre = !uid ? 'Connexion impossible' : o.envoye ? 'Demande envoyée' : 'Accès protégé';
-    var texte = !uid ? /configuration-not-found|operation-not-allowed|admin-restricted/.test(erreurAuth)
+    var titre = o.bloque ? 'Fiche bloquée' : !uid ? 'Connexion impossible' : o.envoye ? 'Demande envoyée' : 'Accès protégé';
+    var texte = o.bloque ? 'L\'accès à cette fiche est suspendu. Contacte Olivier.' : !uid ? /configuration-not-found|operation-not-allowed|admin-restricted/.test(erreurAuth)
         ? 'Les demandes d\'accès ne sont pas encore activées. Olivier : dans la console Firebase, ouvre Authentication, puis active la connexion « Anonyme ».'
         : 'Cet appareil n\'a pas pu s\'identifier. Vérifie ta connexion internet puis recharge la page.'
       : o.envoye ? 'Olivier doit autoriser cet appareil. La page s\'ouvrira toute seule dès que ce sera fait.'
       : (o.demanderNom ? 'Indique ton nom et demande' : 'Demande') + ' l\'accès : Olivier le validera.';
     v.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-labelledby="accT"><h2 id="accT">🔐 ' + titre + '</h2><div>' + texte + '</div>' +
-      (uid && o.demanderNom && !o.envoye ? '<input id="accNom" aria-label="Ton nom" placeholder="Ton prénom et ton nom" maxlength="60">' : '') +
-      '<div class="bt">' + (!uid ? '<button type="button" class="go" id="accRe">Recharger</button>'
+      (!o.bloque && uid && o.demanderNom && !o.envoye ? '<input id="accNom" aria-label="Ton nom" placeholder="Ton prénom et ton nom" maxlength="60">' : '') +
+      '<div class="bt">' + (o.bloque || !uid ? '<button type="button" class="go" id="accRe">Recharger</button>'
         : !o.envoye ? '<button type="button" class="go" id="accGo">Demander l\'accès</button>' : '') +
       '</div>' +
       '<div class="pe" id="accErr">' + esc(appareil()) + (!uid && erreurAuth ? ' · ' + esc(erreurAuth) : '') + '</div></div>';
@@ -175,6 +180,16 @@
     var k = cle(nom);
     await identifier();
     await lireMoi();
+    if (moi && (moi.admin || moi.bureau)) return true;
+    // Fiche bloquée ? La page se recharge dès que ça change.
+    var bloque = await delai(new Promise(function (ok) {
+      var premier = true, avant = false;
+      base().ref(BLO + '/' + k).on('value', function (s) {
+        var b = s.exists();
+        if (premier) { premier = false; avant = b; ok(b); } else if (b !== avant) location.reload();
+      }, function () { ok(false); });
+    }), 6000).catch(function () { return false; });
+    if (bloque) { voile({ bloque: true }); return false; }
     if (estAutorise(k)) return true;
     var envoyer = async function () {
       var d = { nom: nom, dev: appareil(), at: Date.now() };
@@ -191,7 +206,7 @@
   }
 
   // ── Panneau administrateur (index.html) ────────────────────
-  var A = {}, D = {}, boutonAdmin = null;
+  var A = {}, D = {}, B = {}, boutonAdmin = null, vue = 'dem', cherche = '';
   function quand(t) {
     if (!t) return '';
     var d = new Date(t);
@@ -233,12 +248,45 @@
   function dessiner() {
     var att = attente();
     if (boutonAdmin) boutonAdmin.innerHTML = '🔐 Accès' + (att.length ? ' <span class="acc-pt">' + att.length + '</span>' : '');
-    var c = $('accCorps'); if (!c) return;
+    if (!$('accCorps')) return;
+    [['dem', 'Demandes' + (att.length ? ' (' + att.length + ')' : '')], ['fic', 'Fiches'], ['app', 'Appareils']].forEach(function (x) {
+      var o = $('accO_' + x[0]); o.textContent = x[1]; o.setAttribute('aria-selected', String(vue === x[0]));
+    });
+    $('accCh').hidden = vue !== 'fic';
+    $('accCorps').innerHTML = vue === 'dem' ? htmlDemandes(att) : vue === 'fic' ? htmlFiches(att) : htmlAppareils();
+  }
+
+  // Onglet « Fiches » : un compagnon par ligne, quel que soit son état
+  function htmlFiches(att) {
+    var liste = (typeof COMPAGNONS !== 'undefined' ? COMPAGNONS : []).map(function (x) {
+      var k = cle(x.name);
+      return { k: k, nom: x.name, slug: x.slug, n: dejaAutorise(k), bloque: !!B[k],
+        dem: att.filter(function (u) { return !D[u].bureau && (D[u].cles || {})[k] && !((A[u] || {}).cles || {})[k]; }) };
+    }).sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+    var ok = liste.filter(function (x) { return x.n && !x.bloque; }).length, bl = liste.filter(function (x) { return x.bloque; }).length;
+    var sans = function (s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    var vus = liste.filter(function (x) { return sans(x.nom).indexOf(sans(cherche.trim())) >= 0; });
+    return '<div class="vide" style="margin:10px 0">' + ok + ' autorisé' + (ok > 1 ? 's' : '') + ' sur ' + liste.length + (bl ? ' · ' + bl + ' bloqué' + (bl > 1 ? 's' : '') : '') + '</div>' +
+      (vus.length ? '' : '<div class="vide">Aucun compagnon trouvé.</div>') +
+      vus.map(function (x) {
+        var etat = x.bloque ? '<small class="al">🚫 Fiche bloquée</small>'
+          : x.dem.length ? '<small class="or">⏳ Demande à valider' + (x.n ? ' (a déjà un appareil autorisé)' : '') + ' : ' + esc(x.dem.map(function (u) { return D[u].dev; }).join(', ')) + '</small>'
+          : x.n ? '<small class="ve">✓ ' + x.n + ' appareil' + (x.n > 1 ? 's' : '') + ' autorisé' + (x.n > 1 ? 's' : '') + '</small>'
+          : '<small>Pas encore d\'appareil : il doit ouvrir sa fiche</small>';
+        return '<div class="l ' + (x.bloque ? 'blo' : x.dem.length ? 'adm' : x.n ? '' : 'rien') + '"><b>' + esc(x.nom) + '</b>' + etat + '<div class="bt">' +
+          (x.bloque ? '<button type="button" class="ok" data-debloque="' + esc(x.k) + '">Débloquer</button>'
+            : x.dem.map(function (u) { return '<button type="button" class="ok" data-u="' + esc(u) + '" data-r="fiche">Autoriser</button>'; }).join('') +
+              '<button type="button" class="sec" data-lien="' + esc(x.slug) + '">Envoyer le lien</button>' +
+              '<button type="button" class="non" data-bloque="' + esc(x.k) + '">Bloquer</button>') + '</div></div>';
+      }).join('');
+  }
+
+  function htmlDemandes(att) {
     var fiches = simples();
-    var h = '<h3>Demandes en attente : ' + att.length + '</h3>';
-    if (!att.length) h += '<div class="vide">Aucune demande.</div>';
+    var h = '<div style="height:12px"></div>';
+    if (!att.length) h += '<div class="vide">Aucune demande en attente.</div>';
     if (fiches.length > 1) h += '<button type="button" class="ok" data-tous="1" style="margin-bottom:10px">Autoriser les ' + fiches.length + ' compagnons</button>';
-    h += att.map(function (u) {
+    return h + att.map(function (u) {
       var d = D[u], ks = Object.keys(d.cles || {});
       var double = ks.filter(function (k) { return dejaAutorise(k, u); }).length;
       return '<div class="l ' + (d.bureau ? 'bur' : '') + '"><b>' + esc(d.nom || '?') + '</b><small>' + esc(d.dev) + ' · ' + quand(d.at) + '</small>' +
@@ -251,28 +299,27 @@
           : '<button type="button" class="ok" data-u="' + esc(u) + '" data-r="fiche">Autoriser sa fiche</button>') +
         '<button type="button" class="non" data-refus="' + esc(u) + '">Refuser</button></div></div>';
     }).join('');
+  }
+
+  function htmlAppareils() {
     var ids = Object.keys(A).sort(function (x, y) {
       var r = function (a) { return a.admin ? 0 : a.bureau ? 1 : 2; };
       return r(A[x]) - r(A[y]) || String(A[x].nom).localeCompare(String(A[y].nom), 'fr');
     });
-    h += '<h3>Appareils autorisés : ' + ids.length + '</h3>' + ids.map(function (u) {
+    return '<h3>Appareils autorisés : ' + ids.length + '</h3>' + ids.map(function (u) {
       var a = A[u];
       return '<div class="l ' + (a.admin ? 'adm' : a.bureau ? 'bur' : '') + '"><b>' + (a.admin ? '⭐ ' : '') + esc(a.nom || '?') + (u === uid ? ' (cet appareil)' : '') + '</b><small>' +
         esc(a.dev) + ' · ' + quand(a.at) + ' · ' + (a.admin ? 'administrateur' : a.bureau ? 'voit tout' : 'sa fiche : ' + esc(nomsFiches(a.cles))) + '</small>' +
         (u === uid ? '' : '<div class="bt"><button type="button" class="non" data-retirer="' + esc(u) + '">Retirer</button></div>') + '</div>';
     }).join('');
-    if (typeof COMPAGNONS !== 'undefined') {
-      var manque = COMPAGNONS.filter(function (x) { return !dejaAutorise(cle(x.name)); }).map(function (x) { return x.name; }).sort();
-      h += '<h3>Compagnons sans appareil autorisé : ' + manque.length + '</h3><div class="vide">' +
-        (manque.length ? esc(manque.join(' · ')) : '✓ Tous les compagnons ont un appareil autorisé.') + '</div>';
-    }
-    c.innerHTML = h;
   }
   async function clicPanneau(e) {
     var b = e.target.closest('button'); if (!b) return;
     var d = b.dataset;
     if (d.fermer) { $('accPan').remove(); return; }
-    if ((d.retirer || d.refus || d.r === 'admin' || d.tous) && !d.sur) {
+    if (d.vue) { vue = d.vue; dessiner(); return; }
+    if (d.lien) { envoyerLien(d.lien); return; }
+    if ((d.retirer || d.refus || d.bloque || d.r === 'admin' || d.tous) && !d.sur) {
       d.sur = '1'; b.dataset.txt = b.textContent; b.textContent = 'Confirmer ?';
       setTimeout(function () { if (b.isConnected) { delete b.dataset.sur; b.textContent = b.dataset.txt; } }, 4000);
       return;
@@ -282,16 +329,31 @@
       if (d.u) await autoriser(d.u, d.r);
       else if (d.tous) { var l = simples(); for (var i = 0; i < l.length; i++) await autoriser(l[i], 'fiche'); }
       else if (d.refus) await base().ref(DEM + '/' + d.refus).remove();
+      else if (d.bloque) await base().ref(BLO + '/' + d.bloque).set({ at: Date.now() });
+      else if (d.debloque) await base().ref(BLO + '/' + d.debloque).remove();
       else if (d.retirer) await base().ref(ACC + '/' + d.retirer).remove();
     } catch (err) { b.disabled = false; alert('Impossible : ' + (err.code || err.message)); }
+  }
+  async function envoyerLien(slug) {
+    var url = new URL(slug + '.html', location.href).href;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Ta fiche de temps JEHANNO', url: url }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); alert('Lien copié :\n' + url); }
+    catch (e) { prompt('Copie ce lien :', url); }
   }
   function ouvrirPanneau() {
     style();
     if ($('accPan')) $('accPan').remove();
     var p = document.createElement('div'); p.id = 'accPan';
-    p.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-label="Appareils autorisés"><div class="tete"><h2>🔐 Appareils autorisés</h2><button type="button" class="sec" data-fermer="1">Fermer</button></div><div id="accCorps"></div></div>';
+    p.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-label="Gérer les accès"><div class="tete"><h2>🔐 Gérer les accès</h2><button type="button" class="sec" data-fermer="1">Fermer</button></div>' +
+      '<div class="og" role="tablist">' + ['dem', 'fic', 'app'].map(function (x) { return '<button type="button" role="tab" id="accO_' + x + '" data-vue="' + x + '"></button>'; }).join('') + '</div>' +
+      '<input type="search" id="accCh" placeholder="Rechercher un compagnon" aria-label="Rechercher un compagnon" hidden><div id="accCorps"></div></div>';
+    vue = attente().length ? 'dem' : 'fic'; cherche = '';
     p.addEventListener('click', function (e) { if (e.target === p) p.remove(); else clicPanneau(e); });
     document.body.appendChild(p);
+    $('accCh').oninput = function () { cherche = this.value; dessiner(); };
     dessiner();
   }
   function panneauAdmin(zone) {
@@ -302,6 +364,7 @@
     boutonAdmin.onclick = ouvrirPanneau;
     zone.appendChild(boutonAdmin);
     base().ref(ACC).on('value', function (s) { A = s.val() || {}; dessiner(); }, function () {});
+    base().ref(BLO).on('value', function (s) { B = s.val() || {}; dessiner(); }, function () {});
     base().ref(DEM).on('value', function (s) { D = s.val() || {}; dessiner(); }, function () {});
     dessiner();
   }
