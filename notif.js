@@ -4,7 +4,8 @@
  *   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js"></script>
  *   <script src="notif.js"></script>
  *
- * - Ajoute une cloche dans la barre du haut + un bandeau « Activer les rappels ».
+ * - Ajoute une cloche dans la barre du haut (point rouge = rappels pas activés).
+ *   Pas de bandeau : certains Android ne peuvent pas activer les notifications.
  * - Quand le compagnon accepte, l'adresse de son téléphone (jeton FCM) est rangée
  *   dans Firebase : notifTokens/<NOM_PRENOM>/<id>.
  * - Les envois sont faits depuis le PC d'Olivier (oj-site\rappels_notifications.py).
@@ -84,13 +85,6 @@
     '.oj-cloche .pt{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:50%;' +
     'background:var(--danger,#e05c5c);border:2px solid var(--surf,#252a3d)}' +
     '.oj-cloche.on .pt{background:var(--success,#2dce89)}' +
-    '.oj-bandeau{margin:10px 12px 0;background:var(--surf,#252a3d);border:1px solid var(--border2,rgba(255,255,255,.14));' +
-    'border-left:4px solid var(--accent,#f0a500);border-radius:var(--rs,8px);padding:12px 14px;font-size:12px;line-height:1.5}' +
-    '.oj-bandeau b{color:var(--accent,#f0a500);font-family:"Times New Roman",Times,serif;font-size:14px}' +
-    '.oj-bandeau .bt{display:flex;gap:8px;margin-top:10px}' +
-    '.oj-bandeau button{font-family:inherit;font-size:12px;border-radius:20px;padding:8px 14px;cursor:pointer;border:none}' +
-    '.oj-bandeau .oui{background:var(--accent,#f0a500);color:#000;font-weight:600}' +
-    '.oj-bandeau .non{background:transparent;color:var(--muted2,#8890b0);border:1px solid var(--border2,rgba(255,255,255,.14))}' +
     '.oj-msg{position:fixed;left:12px;right:12px;bottom:24px;max-width:476px;margin:0 auto;background:var(--surf3,#343b5a);' +
     'color:var(--text,#eef0f8);border-radius:12px;padding:14px 16px;font-size:12px;line-height:1.55;z-index:1000;' +
     'box-shadow:0 8px 30px rgba(0,0,0,.45)}' +
@@ -98,7 +92,7 @@
     'padding:7px 16px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}';
   document.head.appendChild(css);
 
-  var cloche = null, bandeau = null;
+  var cloche = null;
 
   function message(html) {
     var ancien = document.querySelector('.oj-msg');
@@ -118,16 +112,6 @@
       var pt = document.createElement('span'); pt.className = 'pt'; cloche.appendChild(pt);
       cloche.title = on ? 'Rappels activés' : 'Activer les rappels';
     }
-    if (bandeau) {
-      // Rappels obligatoires : le bandeau reste tant qu'ils ne sont pas activés
-      bandeau.style.display = on ? 'none' : '';
-      var bloque = compatible && Notification.permission === 'denied';
-      bandeau.querySelector('.txt').innerHTML = bloque
-        ? 'Les notifications sont <b style="font-size:12px">bloquées</b> sur ce téléphone. ' +
-          'Elles sont obligatoires : touche « Réactiver » pour voir comment les autoriser.'
-        : 'Les rappels sont <b style="font-size:12px">obligatoires</b> : ils te préviennent quand il te manque des jours à remplir.';
-      bandeau.querySelector('.oui').textContent = bloque ? 'Réactiver' : 'Activer';
-    }
   }
 
   function construireInterface() {
@@ -145,17 +129,6 @@
         }
       };
       if (zone) zone.insertBefore(cloche, zone.firstChild); else nav.appendChild(cloche);
-    }
-    var onglets = document.querySelector('#appScreen .tabs');
-    if (onglets && !document.querySelector('.oj-bandeau')) {
-      bandeau = document.createElement('div');
-      bandeau.className = 'oj-bandeau';
-      bandeau.innerHTML =
-        '<b>🔔 Rappels fiche de temps</b><br>' +
-        '<span class="txt"></span>' +
-        '<div class="bt"><button type="button" class="oui">Activer</button></div>';
-      bandeau.querySelector('.oui').onclick = function () { activer(); };
-      onglets.parentNode.insertBefore(bandeau, onglets.nextSibling);
     }
     majInterface();
   }
@@ -233,7 +206,7 @@
       message('Les notifications sont <b>bloquées</b> pour cette page.<br><br>' +
               '1. Touche l\'<b>icône à gauche de l\'adresse</b> (cadenas 🔒 ou cloche barrée)<br>' +
               '2. <b>Autorisations › Notifications › Autoriser</b><br>' +
-              '3. Recharge la page et touche <b>Activer</b><br><br>' +
+              '3. Recharge la page et touche la cloche 🔕 en haut<br><br>' +
               '<small>Si « Notifications » n\'apparaît pas : Paramètres du téléphone › Applications › ' +
               '<b>ton navigateur</b> (Chrome, Samsung Internet, Firefox…) › <b>Notifications</b> › activer.</small>');
       return;
@@ -245,10 +218,10 @@
       }).catch(function (e) {
         var m = (e && e.message) || '';
         if (m === 'REFUS') message(
-          'Les rappels sont <b>obligatoires</b>, mais ton navigateur n\'a pas encore donné l\'autorisation.<br><br>' +
+          'Ton navigateur n\'a pas encore donné l\'autorisation pour les notifications.<br><br>' +
           '1. Touche l\'<b>icône à gauche de l\'adresse</b> (cadenas 🔒 ou cloche barrée)<br>' +
           '2. <b>Autorisations › Notifications › Autoriser</b><br>' +
-          '3. Recharge la page et touche <b>Activer</b><br><br>' +
+          '3. Recharge la page et touche la cloche 🔕 en haut<br><br>' +
           '<small>Si « Notifications » n\'apparaît pas : Paramètres du téléphone › Applications › ' +
           '<b>ton navigateur</b> (Chrome, Samsung Internet, Firefox…) › <b>Notifications</b> › activer.</small>');
         else if (m === 'PAS_DE_CLE') message('Les rappels ne sont pas encore prêts. Réessaie plus tard.');
@@ -287,7 +260,7 @@
 
   // ── Démarrage ──────────────────────────────────────────────
   function demarrer() {
-    // Appareil d'Olivier (il ouvre l'index) : ni bandeau, ni cloche, ni inscription
+    // Appareil d'Olivier (il ouvre l'index) : ni cloche, ni inscription
     if (estAdmin()) return;
     construireInterface();
     attendrePret(15000).then(function (pret) {
