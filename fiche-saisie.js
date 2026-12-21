@@ -1,0 +1,316 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   fiche-saisie.js — chargé par notif.js dans toutes les fiches compagnons
+   1. Couleurs « crème + bandeau noyer »
+   2. Matin / après-midi coupés en 2 (cases Journée / Matinée / Après-midi entière)
+      → enregistré dans le même champ : « GIBOIRE / ZORNIC » (moitié des heures chacun)
+   3. Mon mois : le panneau « Modifier » reste visible à l'écran
+   Les fiches n'ont pas besoin d'être modifiées : tout passe par ce fichier.
+   ═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.__ojFicheSaisie) return;
+  window.__ojFicheSaisie = true;
+
+  var SEP = ' / ';
+
+  // ── 1. Couleurs « crème + bandeau noyer » (choix R) ───────────────────
+  var css = document.createElement('style');
+  css.textContent =
+    ':root{--bg:#e8dcc5;--surf:#f4ecdc;--surf2:#ebdfc8;--surf3:#dfcfb1;--accent:#d98a00;--accent2:#b06f00;' +
+    '--matin:#2d6cdf;--apm:#d0602c;--panier:#1e9e63;--success:#1e9e63;--danger:#d04545;' +
+    '--text:#1f2328;--muted:#7d838c;--muted2:#5c636c;--border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.16)}' +
+    'nav{background:#4a3426!important}nav .nav-sub{color:#d9c7b3!important}nav .user-name{color:#fff!important}' +
+    'nav > div:first-child > div:first-child{color:#f5b335!important}' +
+    '.sel option,.sem-sel option,.sel-inline option{background:#f4ecdc!important;color:#1f2328}' +
+    '.row-we td,.row-ferie td{background:#dccfb6!important;color:#8a8070!important}' +
+    '.row-we .badge-wk,.row-ferie .badge-wk{background:#cdbd9f!important;color:#5c5446!important}' +
+    '.badge-wk{background:#4a3426!important;color:#fff!important}' +
+    '.period-card.matin{background:#e9edf3!important}.period-card.apm{background:#f6e6da!important}' +
+    '.period-card.panier-card{background:#e2efe3!important}' +
+    '.submit{color:#fff!important}' +
+    // cases à cocher
+    '.qcase{display:flex;align-items:center;gap:10px;background:var(--surf2);border:1.5px solid var(--border2);' +
+    'border-radius:var(--rs,8px);padding:10px 12px;font-size:12px;color:var(--text);margin-bottom:10px;cursor:pointer;user-select:none}' +
+    '.qcase .box{flex-shrink:0;width:20px;height:20px;border-radius:5px;border:2px solid var(--muted2);display:flex;' +
+    'align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff}' +
+    '.qcase[aria-checked="true"]{border-color:var(--accent)}' +
+    '.qcase[aria-checked="true"] .box{background:var(--accent);border-color:var(--accent)}' +
+    '.qcase[aria-checked="true"] .box::after{content:"✓"}' +
+    '.qcase.petit{padding:7px 10px;font-size:11px;margin:4px 0 6px}' +
+    '.quart{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted2);margin:8px 0 4px}' +
+    '.period-card.journee{background:#f3e4c4;border:1px solid rgba(240,165,0,.25);' +
+    'border-left:4px solid var(--accent);padding:10px 14px}' +
+    '.period-card.journee .qcase{margin-bottom:0}' +
+    '.oj-cache{display:none!important}' +
+    // bouton Valider en haut, observations repliables
+    '#submitBtn.oj-haut{margin:0 0 12px}' +
+    '.oj-obs{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surf);' +
+    'border:1px solid var(--border2);border-radius:var(--rs,8px);padding:8px 12px;margin:10px 0 6px}' +
+    '.oj-obs span.t{font-size:12px;color:var(--muted2)}.oj-obs .qcase{margin:0;padding:6px 10px}';
+  document.head.appendChild(css);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', '#4a3426');
+
+  // ── Outils ────────────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function parties(v) { return String(v || '').split('/').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function chantiers() { try { return (typeof CHANTIERS !== 'undefined' && CHANTIERS) ? CHANTIERS : []; } catch (e) { return []; } }
+  function message(t) { try { toast(t, 'err'); } catch (e) { alert(t); } }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+
+  // Case à cocher
+  function caseACocher(texte, coche, auChangement, petit) {
+    var c = document.createElement('div');
+    c.className = 'qcase' + (petit ? ' petit' : '');
+    c.setAttribute('role', 'checkbox');
+    c.setAttribute('tabindex', '0');
+    c.setAttribute('aria-checked', coche ? 'true' : 'false');
+    c.innerHTML = '<span class="box" aria-hidden="true"></span><span>' + esc(texte) + '</span>';
+    function basculer() {
+      var v = c.getAttribute('aria-checked') !== 'true';
+      c.setAttribute('aria-checked', v ? 'true' : 'false');
+      auChangement(v);
+    }
+    c.addEventListener('click', basculer);
+    c.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); basculer(); } });
+    c.coche = function () { return c.getAttribute('aria-checked') === 'true'; };
+    c.regler = function (v) { c.setAttribute('aria-checked', v ? 'true' : 'false'); auChangement(v); };
+    return c;
+  }
+
+  // Sélecteur de chantier (2e partie) : recherche + liste + créer + puce
+  function selecteur(idRecherche, petit) {
+    var w = document.createElement('div');
+    var pad = petit ? 'font-size:11px;padding:7px 10px' : '';
+    w.innerHTML =
+      '<input class="search-box" id="' + idRecherche + '" placeholder="Rechercher ou taper un chantier..." style="' + pad + '">' +
+      '<div class="sel-wrap"><select class="sel" style="' + pad + '"></select></div>' +
+      '<button type="button" class="use-btn" style="display:none"></button>' +
+      '<div class="chip" style="display:none"><span></span><span class="clr">✕</span></div>';
+    var rech = w.querySelector('input'), sel = w.querySelector('select'), cree = w.querySelector('.use-btn'),
+      puce = w.querySelector('.chip'), txt = puce.querySelector('span'), valeur = '';
+    function remplir(q) {
+      sel.innerHTML = '<option value="">— Sélectionner —</option>';
+      chantiers().filter(function (c) { return !q || c.toLowerCase().indexOf(q.toLowerCase()) >= 0; })
+        .forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+    }
+    function regler(v) {
+      valeur = v || '';
+      if (valeur) {
+        txt.textContent = valeur + (chantiers().indexOf(valeur) >= 0 ? '' : ' ✎');
+        puce.style.display = 'flex'; sel.parentElement.style.display = 'none'; cree.style.display = 'none'; rech.value = '';
+      } else {
+        puce.style.display = 'none'; sel.parentElement.style.display = ''; rech.value = ''; cree.style.display = 'none'; remplir('');
+      }
+    }
+    rech.addEventListener('input', function () {
+      var q = rech.value.trim();
+      remplir(q);
+      if (q && !chantiers().some(function (c) { return c.toLowerCase() === q.toLowerCase(); })) {
+        cree.textContent = '+ Créer chantier : "' + q + '"'; cree.style.display = 'block';
+      } else cree.style.display = 'none';
+    });
+    sel.addEventListener('change', function () { if (sel.value) regler(sel.value); });
+    sel.addEventListener('focus', function () { if (!sel.value) remplir(rech.value.trim()); });
+    puce.addEventListener('click', function () { regler(''); });
+    cree.addEventListener('click', function () {
+      var v = rech.value.trim(); if (!v) return;
+      var fin = function (choix) {
+        regler(choix);
+        if (chantiers().indexOf(choix) < 0 && typeof addChantierFirebase === 'function') addChantierFirebase(choix);
+      };
+      if (window.OJ_confirmerChantier) window.OJ_confirmerChantier(v, fin); else fin(v.toUpperCase());
+    });
+    remplir('');
+    return { el: w, get: function () { return valeur; }, set: regler };
+  }
+
+  // Ajoute à une période (matin ou après-midi) : case « … entière » + 2e partie
+  // elements : les nœuds existants de la période (recherche, liste, bouton, puce)
+  function decouper(conteneur, avant, elements, nomPeriode, idRecherche2, petit) {
+    var lbl1 = document.createElement('div'); lbl1.className = 'quart oj-cache';
+    lbl1.textContent = '1ʳᵉ partie ' + nomPeriode;
+    var lbl2 = document.createElement('div'); lbl2.className = 'quart oj-cache';
+    lbl2.textContent = '2ᵉ partie ' + nomPeriode;
+    var sel2 = selecteur(idRecherche2, petit); sel2.el.classList.add('oj-cache');
+    var cas = caseACocher((nomPeriode === 'du matin' ? 'Matinée' : 'Après-midi') + ' entière', true, function (entiere) {
+      lbl1.classList.toggle('oj-cache', entiere); lbl2.classList.toggle('oj-cache', entiere);
+      sel2.el.classList.toggle('oj-cache', entiere);
+      sel2.set('');                                   // liste à jour des chantiers
+    }, petit);
+    conteneur.insertBefore(cas, avant);
+    conteneur.insertBefore(lbl1, elements[0]);
+    var dernier = elements[elements.length - 1];
+    dernier.parentNode.insertBefore(lbl2, dernier.nextSibling);
+    lbl2.parentNode.insertBefore(sel2.el, lbl2.nextSibling);
+    return { cas: cas, sel2: sel2 };
+  }
+
+  // Assemble la valeur d'une période ; null = erreur déjà signalée
+  function assembler(p1, periode, nomLong) {
+    if (periode.cas.coche()) return p1;
+    var p2 = periode.sel2.get();
+    if (!p1 && !p2) return '';
+    if (!p1 || !p2) { message('Choisis les 2 parties ' + nomLong); return null; }
+    return p1 === p2 ? p1 : p1 + SEP + p2;
+  }
+
+  // ── 2a. Onglet SAISIE ─────────────────────────────────────────────────
+  var S = null;
+  function preparerSaisie() {
+    var page = $('page-saisie'), cm = page && page.querySelector('.period-card.matin'),
+      ca = page && page.querySelector('.period-card.apm');
+    if (!cm || !ca || !$('smatin') || S) return;
+    S = {};
+    var lblM = cm.querySelector('.period-lbl'), txtM = lblM.textContent;
+    S.matin = decouper(cm, lblM.nextSibling, [$('smatin'), $('selMatin').parentElement, $('useMatin'), $('chipMatin')], 'du matin', 'smatin2');
+    S.apm = decouper(ca, ca.querySelector('.period-lbl').nextSibling, [$('sapm'), $('selApm').parentElement, $('useApm'), $('chipApm')], "de l'après-midi", 'sapm2');
+    var carte = document.createElement('div'); carte.className = 'period-card journee';
+    S.journee = caseACocher('Journée entière (même chantier toute la journée)', false, function (v) {
+      ca.classList.toggle('oj-cache', v);
+      S.matin.cas.classList.toggle('oj-cache', v);
+      if (v) S.matin.cas.regler(true);
+      lblM.textContent = v ? '☀️ Journée' : txtM;
+    });
+    carte.appendChild(S.journee);
+    cm.parentNode.insertBefore(carte, cm);
+
+    // Bouton « Valider la saisie » en haut de la page
+    var btn = $('submitBtn');
+    if (btn) { btn.classList.add('oj-haut'); carte.parentNode.insertBefore(btn, carte); }
+
+    // Observations : une case à droite, la zone de texte apparaît en dessous
+    var obs = $('obs'), titre = obs && obs.previousElementSibling;
+    if (obs) {
+      if (titre && titre.classList.contains('slabel')) titre.classList.add('oj-cache');
+      obs.classList.add('oj-cache');
+      var ligne = document.createElement('div'); ligne.className = 'oj-obs';
+      ligne.innerHTML = '<span class="t">📝 Observations</span>';
+      S.obs = caseACocher('Ajouter', false, function (v) {
+        obs.classList.toggle('oj-cache', !v);
+        if (v) setTimeout(function () { obs.focus(); }, 50);
+      }, true);
+      ligne.appendChild(S.obs);
+      obs.parentNode.insertBefore(ligne, obs);
+    }
+  }
+  function remettreSaisie() {
+    if (!S) return;
+    S.journee.regler(false); S.matin.cas.regler(true); S.apm.cas.regler(true);
+    if (S.obs) S.obs.regler(false);
+  }
+
+  var origSubmit = window.doSubmit;
+  if (typeof origSubmit === 'function') {
+    window.doSubmit = async function () {
+      if (!S) return origSubmit.apply(this, arguments);
+      var m = assembler(selMatin, S.matin, 'du matin'); if (m === null) return;
+      var a = S.journee.coche() ? m : assembler(selApm, S.apm, "de l'après-midi"); if (a === null) return;
+      if (!m && !a) { message('Choisis au moins un chantier'); return; }
+      selMatin = m; selApm = a;
+      var r = await origSubmit.apply(this, arguments);
+      remettreSaisie();
+      return r;
+    };
+  }
+
+  // ── 2b. MON MOIS : ligne de modification ──────────────────────────────
+  var E = null;
+  function valeurEdit(p) {
+    var puce = $('em_chip_' + p), sel = $('em_' + p);
+    if (puce && puce.style.display !== 'none') return $('em_chip_' + p + '_txt').textContent.replace(' ✎', '').trim();
+    return sel ? sel.value : '';
+  }
+  function reglerEdit(p, v) {                           // remplit la 1re partie (puce)
+    var puce = $('em_chip_' + p), sel = $('em_' + p);
+    if (!puce || !sel) return;
+    if (v) {
+      var dans = chantiers().indexOf(v) >= 0;
+      sel.value = dans ? v : '';
+      $('em_chip_' + p + '_txt').textContent = v + (dans ? '' : ' ✎');
+      puce.style.display = 'flex'; sel.parentElement.style.display = 'none';
+    } else if (typeof clearEditSel === 'function') clearEditSel(p);
+  }
+  function remplirEdit(m, a) {                         // affiche une saisie existante (coupée ou non)
+    if (!E) return;
+    var pm = parties(m), pa = parties(a);
+    E.journee.regler(false);
+    [['matin', pm, E.matin], ['apm', pa, E.apm]].forEach(function (x) {
+      if (x[1].length >= 2) { x[2].cas.regler(false); reglerEdit(x[0], x[1][0]); x[2].sel2.set(x[1][1]); }
+      else { x[2].cas.regler(true); }
+    });
+    if (m && m === a && pm.length < 2) E.journee.regler(true);
+  }
+  function preparerEdit() {
+    E = null;
+    var ligne = document.querySelector('.edit-row'), sM = $('em_s_matin'), sA = $('em_s_apm');
+    if (!ligne || !sM || !sA) return null;
+    var lblM = sM.previousElementSibling, lblA = sA.previousElementSibling, boite = sM.parentNode;
+    var blocA = [lblA, sA, $('em_apm').parentElement, $('em_use_apm'), $('em_chip_apm')];
+    E = {};
+    E.matin = decouper(boite, sM, [sM, $('em_matin').parentElement, $('em_use_matin'), $('em_chip_matin')], 'du matin', 'em_s_matin2', true);
+    E.apm = decouper(boite, sA, [sA, $('em_apm').parentElement, $('em_use_apm'), $('em_chip_apm')], "de l'après-midi", 'em_s_apm2', true);
+    var txtM = lblM.textContent;
+    E.journee = caseACocher('Journée entière', false, function (v) {
+      blocA.concat([E.apm.cas]).forEach(function (n) { if (n) n.classList.toggle('oj-cache', v); });
+      if (v) { E.apm.cas.regler(true); E.apm.cas.classList.add('oj-cache'); }
+      E.matin.cas.classList.toggle('oj-cache', v);
+      if (v) E.matin.cas.regler(true);
+      lblM.textContent = v ? '☀️ Journée' : txtM;
+    }, true);
+    boite.insertBefore(E.journee, lblM);
+    return ligne;
+  }
+
+  var origOpen = window.openEditRow;
+  if (typeof origOpen === 'function') {
+    window.openEditRow = function (iso, d, tr) {
+      var r = origOpen.apply(this, arguments);
+      var ligne = preparerEdit();
+      if (ligne) {
+        var s = (typeof userSaisies !== 'undefined' && userSaisies[iso]) || {};
+        remplirEdit(s.matin || '', s.apm || '');
+        if (parties(s.matin).length >= 2) reglerEdit('matin', parties(s.matin)[0]);
+        if (parties(s.apm).length >= 2) reglerEdit('apm', parties(s.apm)[0]);
+        // le panneau reste visible à l'écran
+        setTimeout(function () { ligne.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 60);
+      }
+      return r;
+    };
+  }
+
+  var origRepeat = window.repeatPrevious;
+  if (typeof origRepeat === 'function') {
+    window.repeatPrevious = function (iso) {
+      var r = origRepeat.apply(this, arguments);
+      if (E) {
+        var m = valeurEdit('matin'), a = valeurEdit('apm');
+        remplirEdit(m, a);
+        if (parties(m).length >= 2) reglerEdit('matin', parties(m)[0]);
+        if (parties(a).length >= 2) reglerEdit('apm', parties(a)[0]);
+      }
+      return r;
+    };
+  }
+
+  var origSave = window.saveEditRow;
+  if (typeof origSave === 'function') {
+    window.saveEditRow = async function (iso) {
+      if (E) {
+        var m = assembler(valeurEdit('matin'), E.matin, 'du matin'); if (m === null) return;
+        var a = E.journee.coche() ? m : assembler(valeurEdit('apm'), E.apm, "de l'après-midi"); if (a === null) return;
+        // la fonction d'origine lit les puces : on y met le résultat assemblé
+        [['matin', m], ['apm', a]].forEach(function (x) {
+          var puce = $('em_chip_' + x[0]), sel = $('em_' + x[0]);
+          if (x[1]) { $('em_chip_' + x[0] + '_txt').textContent = x[1]; puce.style.display = 'flex'; }
+          else { puce.style.display = 'none'; sel.value = ''; }
+        });
+      }
+      return origSave.apply(this, arguments);
+    };
+  }
+
+  // ── Démarrage ─────────────────────────────────────────────────────────
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', preparerSaisie);
+  else preparerSaisie();
+})();
