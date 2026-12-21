@@ -422,7 +422,7 @@
   var enEssai = FICHES_ESSAI.length === 0 || FICHES_ESSAI.some(function (n) { return location.pathname.indexOf(n) >= 0; });
   if (enEssai && document.getElementById('page-saisie') && !window.__ojFicheSaisie) {
     var fs = document.createElement('script');
-    fs.src = 'fiche-saisie.js?v=2';
+    fs.src = 'fiche-saisie.js?v=3';
     document.body.appendChild(fs);
   }
 })();
