@@ -289,30 +289,56 @@
     try { return (typeof CHANTIERS !== 'undefined' && CHANTIERS) ? CHANTIERS : []; } catch (e) { return []; }
   }
 
+  // Chantiers terminés par le bureau (retirés de la liste) : config/chantiersTermines
+  var termines = null;
+  function lireTermines() {
+    if (termines) return Promise.resolve(termines);
+    var lu;
+    try { lu = base().ref('config/chantiersTermines').once('value'); } catch (e) { return Promise.resolve([]); }
+    return Promise.race([
+      lu.then(function (s) {
+        var v = s.val() || {};
+        termines = Object.keys(v).map(function (k) { return v[k] && v[k].nom; }).filter(Boolean);
+        return termines;
+      }),
+      new Promise(function (ok) { setTimeout(function () { ok([]); }, 3000); })
+    ]).catch(function () { return []; });
+  }
+
   // Fenêtre : choisir un chantier existant ou créer quand même
   function confirmerNouveau(val, suite) {
     var l = liste();
     if (l.some(function (c) { return c.trim().toLowerCase() === val.toLowerCase(); })) return suite(val);
+    lireTermines().then(function (t) { fenetreChantier(val, suite, l, t); });
+  }
+  function fenetreChantier(val, suite, l, t) {
+    var dansListe = {};
+    l.forEach(function (c) { dansListe[c.trim().toLowerCase()] = 1; });
+    var fin = t.filter(function (c) { return !dansListe[c.trim().toLowerCase()] && (mots(c).join('') === mots(val).join('') || proches(c, val)); }).slice(0, 4);
     var sem = l.filter(function (c) { return proches(c, val); }).slice(0, 6);
-    if (!sem.length) return suite(val);
+    if (!sem.length && !fin.length) return suite(val);
     var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
     var v = document.createElement('div');
     v.className = 'oj-chq';
     v.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-labelledby="ojChqT">' +
-      '<b id="ojChqT">Ce chantier existe peut-être déjà</b>' +
-      '<p>Tu as tapé « ' + esc(val) + ' ». Choisis-le dans la liste s\'il y est :</p>' +
+      '<b id="ojChqT">' + (sem.length ? 'Ce chantier existe peut-être déjà' : 'Ce chantier est terminé') + '</b>' +
+      (sem.length ? '<p>Tu as tapé « ' + esc(val) + ' ». Choisis-le dans la liste s\'il y est :</p>' : '<p>Tu as tapé « ' + esc(val) + ' ».</p>') +
       sem.map(function (c) { return '<button type="button" class="ex" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') +
-      '<button type="button" class="nv">Non, créer « ' + esc(val) + ' »</button>' +
+      (fin.length ? '<p class="fi">✔ Terminé par le bureau : ' + fin.map(esc).join(', ') +
+        '.<br>Vérifie avec le bureau avant d\'y mettre des heures.</p>' +
+        fin.map(function (c) { return '<button type="button" class="nv" data-c="' + esc(c) + '">Saisir quand même sur « ' + esc(c) + ' »</button>'; }).join('') : '') +
+      (fin.some(function (c) { return mots(c).join('') === mots(val).join(''); }) ? '' :
+        '<button type="button" class="nv">Non, créer « ' + esc(val) + ' »</button>') +
       '<button type="button" class="an">Annuler</button></div>';
     v.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b && e.target !== v) return;
       v.remove();
       if (!b || b.classList.contains('an')) return;
-      suite(b.classList.contains('ex') ? b.getAttribute('data-c') : val);
+      suite(b.getAttribute('data-c') || val);
     });
     document.body.appendChild(v);
-    v.querySelector('.ex').focus();
+    (v.querySelector('.ex') || v.querySelector('.an')).focus();
   }
   var cssChq = document.createElement('style');
   cssChq.textContent =
@@ -320,6 +346,7 @@
     '.oj-chq .b{background:var(--surf,#252a3d);color:var(--text,#eef0f8);border:1px solid var(--border2,rgba(255,255,255,.14));' +
     'border-top:4px solid var(--accent,#f0a500);border-radius:12px;padding:16px;width:100%;max-width:420px;font-size:13px;line-height:1.5}' +
     '.oj-chq b{color:var(--accent,#f0a500);font-size:15px}.oj-chq p{margin:8px 0 10px}' +
+    '.oj-chq .fi{margin-top:14px;padding:8px 10px;border-radius:8px;background:rgba(108,92,231,.18);border-left:3px solid #6c5ce7}' +
     '.oj-chq button{display:block;width:100%;text-align:left;font:inherit;border-radius:8px;padding:11px 12px;margin-top:8px;cursor:pointer}' +
     '.oj-chq .ex{background:var(--accent,#f0a500);color:#000;border:none;font-weight:600}' +
     '.oj-chq .nv{background:transparent;color:var(--text,#eef0f8);border:1px solid var(--border2,rgba(255,255,255,.3))}' +
