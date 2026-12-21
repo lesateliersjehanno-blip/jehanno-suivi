@@ -418,11 +418,11 @@
 
   // Saisie en 2 parties, couleurs, panneau « Modifier » visible : fiche-saisie.js
   // ESSAI : seulement sur ces fiches (vider la liste pour l'activer sur toutes)
-  var FICHES_ESSAI = ['dubus-alexandre'];
+  var FICHES_ESSAI = [];   // vide = nouvelle fiche sur TOUTES les fiches compagnons
   var enEssai = FICHES_ESSAI.length === 0 || FICHES_ESSAI.some(function (n) { return location.pathname.indexOf(n) >= 0; });
   if (enEssai && document.getElementById('page-saisie') && !window.__ojFicheSaisie) {
     var fs = document.createElement('script');
-    fs.src = 'fiche-saisie.js?v=9';
+    fs.src = 'fiche-saisie.js?v=10';
     document.body.appendChild(fs);
   }
 })();
