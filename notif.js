@@ -362,22 +362,26 @@
       var val = el ? el.value.trim() : '';
       if (!val) return origine.apply(this, args);
       var moi = this;
-      val = val.replace(/\s+/g, ' ').toUpperCase();      // chantiers toujours en majuscules
+      val = sansAccents(val.replace(/\s+/g, ' '));      // chantiers : majuscules sans accents
       confirmerNouveau(val, function (choix) {
         el.value = choix;
         origine.apply(moi, args);
       });
     };
   }
+  function sansAccents(s) {
+    return String(s).replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  }
   // Ce que tape le compagnon dans les recherches de chantier s'affiche en majuscules
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (!el || el.tagName !== 'INPUT' || !/^(smatin|sapm|em_s_matin|em_s_apm|ss-[ma]-)/.test(el.id || '')) return;
-    var v = el.value, h = v.toUpperCase();
+    var v = el.value, h = sansAccents(v);
     if (v === h) return;
-    var p = el.selectionStart;
+    var p = el.selectionStart, apres = sansAccents(v.slice(0, p)).length;
     el.value = h;
-    try { el.setSelectionRange(p, p); } catch (x) {}
+    try { el.setSelectionRange(apres, apres); } catch (x) {}
   }, true);
 
   intercepter('useCustom', function (p) { return p === 'matin' ? 'smatin' : 'sapm'; });
