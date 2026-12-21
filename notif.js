@@ -258,6 +258,105 @@
   }
   brancherAcces();
 
+  // ── Nouveau chantier : prévenir s'il en existe un au nom proche ──
+  // Même règle que oj-site\chantiers_gestion.py (tuile « Chantiers » du lanceur).
+  var LOTS = { ch: 1, mb: 1, mi: 1, ma: 1, ag: 1, men: 1, alu: 1, bois: 1, charpente: 1, agencement: 1 };
+  function mots(n) {
+    return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  }
+  function ressemblance(a, b) {       // proche de difflib : 2 x lettres communes / total
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) { d[i] = [0]; }
+    for (j = 0; j <= n; j++) d[0][j] = 0;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++)
+      d[i][j] = a[i - 1] === b[j - 1] ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]);
+    return 2 * d[m][n] / (m + n);
+  }
+  function lots(ms) { return ms.filter(function (x) { return LOTS[x]; }).sort().join(' '); }
+  function proches(a, b) {
+    var ma = mots(a), mb = mots(b), ka = ma.join(''), kb = mb.join('');
+    if (!ka || !kb) return false;
+    if (ka === kb) return true;
+    if ((ka.match(/\d+/g) || []).join() !== (kb.match(/\d+/g) || []).join()) return false;
+    if (lots(ma) !== lots(mb)) return false;
+    if (Math.min(ka.length, kb.length) >= 5 && ressemblance(ka, kb) >= 0.8) return true;
+    var p = ma.length <= mb.length ? ma : mb, g = ma.length <= mb.length ? mb : ma;
+    var dans = p.every(function (x) { return g.indexOf(x) >= 0; });
+    if (!dans || p.length >= g.length || p.join('').length < 4) return false;
+    return g.some(function (x) { return p.indexOf(x) < 0 && !LOTS[x]; });
+  }
+  function liste() {
+    try { return (typeof CHANTIERS !== 'undefined' && CHANTIERS) ? CHANTIERS : []; } catch (e) { return []; }
+  }
+
+  // Fenêtre : choisir un chantier existant ou créer quand même
+  function confirmerNouveau(val, suite) {
+    var l = liste();
+    if (l.some(function (c) { return c.trim().toLowerCase() === val.toLowerCase(); })) return suite(val);
+    var sem = l.filter(function (c) { return proches(c, val); }).slice(0, 6);
+    if (!sem.length) return suite(val);
+    var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+    var v = document.createElement('div');
+    v.className = 'oj-chq';
+    v.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-labelledby="ojChqT">' +
+      '<b id="ojChqT">Ce chantier existe peut-être déjà</b>' +
+      '<p>Tu as tapé « ' + esc(val) + ' ». Choisis-le dans la liste s\'il y est :</p>' +
+      sem.map(function (c) { return '<button type="button" class="ex" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') +
+      '<button type="button" class="nv">Non, créer « ' + esc(val) + ' »</button>' +
+      '<button type="button" class="an">Annuler</button></div>';
+    v.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b && e.target !== v) return;
+      v.remove();
+      if (!b || b.classList.contains('an')) return;
+      suite(b.classList.contains('ex') ? b.getAttribute('data-c') : val);
+    });
+    document.body.appendChild(v);
+    v.querySelector('.ex').focus();
+  }
+  var cssChq = document.createElement('style');
+  cssChq.textContent =
+    '.oj-chq{position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}' +
+    '.oj-chq .b{background:var(--surf,#252a3d);color:var(--text,#eef0f8);border:1px solid var(--border2,rgba(255,255,255,.14));' +
+    'border-top:4px solid var(--accent,#f0a500);border-radius:12px;padding:16px;width:100%;max-width:420px;font-size:13px;line-height:1.5}' +
+    '.oj-chq b{color:var(--accent,#f0a500);font-size:15px}.oj-chq p{margin:8px 0 10px}' +
+    '.oj-chq button{display:block;width:100%;text-align:left;font:inherit;border-radius:8px;padding:11px 12px;margin-top:8px;cursor:pointer}' +
+    '.oj-chq .ex{background:var(--accent,#f0a500);color:#000;border:none;font-weight:600}' +
+    '.oj-chq .nv{background:transparent;color:var(--text,#eef0f8);border:1px solid var(--border2,rgba(255,255,255,.3))}' +
+    '.oj-chq .an{background:transparent;color:var(--muted2,#8890b0);border:none;text-align:center}';
+  document.head.appendChild(cssChq);
+
+  // Les 3 façons de créer un chantier dans la fiche : saisie du jour, modification, semaine
+  function intercepter(nomFn, champ) {
+    var origine = window[nomFn];
+    if (typeof origine !== 'function') return;
+    window[nomFn] = function () {
+      var args = arguments, el = document.getElementById(champ.apply(null, args));
+      var val = el ? el.value.trim() : '';
+      if (!val) return origine.apply(this, args);
+      var moi = this;
+      val = val.replace(/\s+/g, ' ').toUpperCase();      // chantiers toujours en majuscules
+      confirmerNouveau(val, function (choix) {
+        el.value = choix;
+        origine.apply(moi, args);
+      });
+    };
+  }
+  // Ce que tape le compagnon dans les recherches de chantier s'affiche en majuscules
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== 'INPUT' || !/^(smatin|sapm|em_s_matin|em_s_apm|ss-[ma]-)/.test(el.id || '')) return;
+    var v = el.value, h = v.toUpperCase();
+    if (v === h) return;
+    var p = el.selectionStart;
+    el.value = h;
+    try { el.setSelectionRange(p, p); } catch (x) {}
+  }, true);
+
+  intercepter('useCustom', function (p) { return p === 'matin' ? 'smatin' : 'sapm'; });
+  intercepter('useEditCustom', function (p) { return p === 'matin' ? 'em_s_matin' : 'em_s_apm'; });
+  intercepter('semUseCustom', function (iso, p) { return (p === 'matin' ? 'ss-m-' : 'ss-a-') + iso; });
+
   // ── Démarrage ──────────────────────────────────────────────
   function demarrer() {
     // Appareil d'Olivier (il ouvre l'index) : ni cloche, ni inscription
