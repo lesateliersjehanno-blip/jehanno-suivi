@@ -159,12 +159,16 @@ function construire(saisies){
       const e=saisies[cle][d]; if(!e||!/^\d{4}-\d\d-\d\d$/.test(d)) continue;
       const comp=String(e.compagnon||cle.replace(/_/g,' ')).trim();
       ['matin','apm'].forEach((p,i)=>{
-        const nom=String(e[p]||'').replace(/\s+/g,' ').trim();
-        if(!nom||absence(nom)) return;
-        const k=norm(nom), id=d+'|'+comp+'|'+k;
-        (graph[k]=graph[k]||{})[nom]=(graph[k][nom]||0)+1;
-        if(!m.has(id)) m.set(id,{d,comp,k,h:[null,null],obs:String(e.obs||'').trim()});
-        m.get(id).h[i]=HEURES[jourSem(d)][i];
+        // « GIBOIRE / ZORNIC » : demi-journée coupée en 2, moitié des heures chacun
+        const parts=String(e[p]||'').split('/').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+        [...new Set(parts)].forEach(nom=>{
+          if(absence(nom)) return;
+          const k=norm(nom), id=d+'|'+comp+'|'+k;
+          (graph[k]=graph[k]||{})[nom]=(graph[k][nom]||0)+1;
+          if(!m.has(id)) m.set(id,{d,comp,k,h:[null,null],obs:String(e.obs||'').trim()});
+          const l=m.get(id);
+          l.h[i]=(l.h[i]||0)+HEURES[jourSem(d)][i]*parts.filter(x=>x===nom).length/parts.length;
+        });
       });
     }
   }
