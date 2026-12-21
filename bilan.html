@@ -37,6 +37,9 @@ button{font-family:inherit;cursor:pointer}
 h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6f6654;margin:20px 0 8px;font-weight:500}
 .lg{font-size:13px;margin-bottom:9px}.lg div:first-child{display:flex;justify-content:space-between;gap:10px}
 .lg b{font-weight:500;white-space:nowrap}.bar{height:6px;border-radius:3px;background:#2d6cdf;margin-top:4px;min-width:2px}
+.tri{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:12px;color:#6f6654}
+.tri button{background:#f2e9d8;border:1.5px solid rgba(0,0,0,.14);border-radius:20px;padding:6px 12px;font-size:12px;color:#2b2a26}
+.tri button[aria-pressed=true]{background:#2C3E6B;border-color:#2C3E6B;color:#fff}
 .sem{font-size:15px;color:#1e8e5a;font-weight:500;margin:2px 0 4px}
 .pied{position:fixed;left:0;right:0;bottom:0;background:#fffdf8;border-top:1.5px solid rgba(0,0,0,.12);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
 .pied div{max-width:620px;margin:0 auto;display:flex;align-items:center;gap:12px}
@@ -136,6 +139,7 @@ function onglet(bilan){
 }
 $('og1').onclick=()=>onglet(false); $('og2').onclick=()=>onglet(true);
 
+let TRI='heures';   // tri du bilan : 'heures' ou 'alpha'
 let MODE='mois', PREMIER={};   // début de chaque chantier (première saisie)
 let LIGNES=[], PRET=false, coches=new Set(), parCh=new Map(), NOMS={};
 
@@ -189,8 +193,9 @@ function bilan(){
   $('info').innerHTML=`${n} chantier${n>1?'s':''} coché${n>1?'s':''}<br><b>${fh(tot)} · ${fs(tot)}</b>`;
   const bloc=(t,r)=>{ const mx=Math.max(...r.map(x=>x[1]),1);
     return `<h3>${t}</h3>`+r.map(([x,h])=>`<div class="lg"><div><span>${esc(x)}</span><b>${fh(h)} · ${fs(h)} · ${tot?Math.round(h/tot*100):0} %</b></div><div class="bar" style="width:${h/mx*100}%"></div></div>`).join(''); };
-  const desc=(a,b)=>b[1]-a[1], obs=ls.filter(l=>parleHeures(l.obs)).length;
+  const desc=(a,b)=>TRI==='alpha'?a[0].localeCompare(b[0],'fr',{sensitivity:'base',numeric:true}):b[1]-a[1], obs=ls.filter(l=>parleHeures(l.obs)).length;
   $('res').innerHTML=`<h2>${TEL?'Bilan'+(n===1?' · '+esc(NOMS[ks[0]]):''):'3. Bilan'}</h2><div class="total">${fh(tot)}</div><div class="sem">soit ${fs(tot).replace('sem.','semaines')} de 40 h</div><div class="pet">du ${fr($('du').value)} au ${fr($('au').value)}</div>`+
+    `<div class="tri" role="group" aria-label="Trier">Trier : <button type="button" data-tri="heures" aria-pressed="${TRI==='heures'}">Heures</button><button type="button" data-tri="alpha" aria-pressed="${TRI==='alpha'}">A → Z</button></div>`+
     (n>1?bloc('Par chantier',somme(ls,l=>NOMS[l.k]).sort(desc)):'')+
     bloc('Par compagnon',somme(ls,l=>l.comp).sort(desc))+
     bloc('Par mois',somme(ls,l=>l.d.slice(0,7)).sort().map(([m,h])=>[moisFr(m),h]))+
@@ -210,6 +215,7 @@ function majResume(){
 $('okP').onclick=()=>{ document.documentElement.classList.add('repliee'); scrollTo(0,0); };
 $('modif').onclick=()=>document.documentElement.classList.remove('repliee');
 $('q').oninput=dessiner;
+$('res').addEventListener('click',e=>{const b=e.target.closest('[data-tri]');if(b){TRI=b.dataset.tri;bilan();}});
 $('tous').onclick=()=>{affiches().forEach(k=>coches.add(k));dessiner();};
 $('aucun').onclick=()=>{coches.clear();dessiner();};
 function raccourci(p){
