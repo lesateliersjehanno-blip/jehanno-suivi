@@ -36,13 +36,32 @@
     '.oj-partie.a.actif{border-color:var(--apm);background:rgba(208,96,44,.07)}' +
     // Mon mois : panneau « Modifier » fixe à l'écran
     '.oj-fond{position:fixed;inset:0;background:rgba(10,12,20,.6);z-index:2990}' +
-    '.oj-feuille{position:fixed;left:8px;right:8px;bottom:8px;max-height:86vh;overflow:auto;z-index:3000;' +
+    '.oj-feuille{position:fixed;left:8px;right:8px;top:8px;max-height:calc(100vh - 16px);overflow:auto;z-index:3000;' +
     'background:#f3e9d2;border:3px solid #c98400;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);padding:14px 14px 12px}' +
     '.oj-feuille .edit-inline{background:transparent!important;border:none!important;padding:0!important}' +
-    '.oj-feuille .edit-inline > div:first-child{font-size:14px!important;padding-right:36px;margin-bottom:8px!important}' +
+    '.oj-feuille .edit-inline > div:first-child{font-size:22px!important;font-weight:800!important;line-height:1.2;' +
+    'padding-right:44px;margin-bottom:6px!important;color:#b06f00!important}' +
     '.oj-ferme{position:absolute;top:8px;right:10px;width:32px;height:32px;border-radius:50%;border:none;background:#4a3426;' +
     'color:#fff;font-size:16px;cursor:pointer}.oj-ferme{background:#1c2033!important}' +
     '.toast{z-index:5000!important}' +
+    // fenêtre « nouvelle information »
+    '.oj-info{position:fixed;left:14px;right:14px;top:50%;transform:translateY(-50%);max-height:82vh;overflow:auto;z-index:3100;' +
+    'background:#fbf5e8;color:#2b2a26;border:3px solid #f0a500;border-radius:18px;box-shadow:0 14px 50px rgba(0,0,0,.55);padding:18px 18px 16px}' +
+    '.oj-info .tete{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#b06f00;font-weight:800}' +
+    '.oj-info .tete .pt{width:10px;height:10px;border-radius:50%;background:#e04b4b;box-shadow:0 0 0 4px rgba(224,75,75,.2)}' +
+    '.oj-info h3{font-size:20px;margin:10px 0 2px;color:#2b2a26;line-height:1.25}' +
+    '.oj-info .dt{font-size:11px;color:#7a6f5e;margin-bottom:12px}' +
+    '.oj-info .msg{font-size:14px;line-height:1.55;background:#fff;border:1px solid #eadfc8;border-radius:12px;padding:12px 14px;white-space:normal}' +
+    '.oj-info .pdf{display:inline-block;margin-top:10px;background:#efe4cc;border:1px solid #d8c8a8;border-radius:10px;padding:8px 12px;color:#2b2a26;font-size:12px;text-decoration:none;cursor:pointer}' +
+    '.oj-info .plus{font-size:11px;color:#7a6f5e;margin-top:10px}' +
+    '.oj-info .bts{display:flex;gap:8px;margin-top:16px}' +
+    '.oj-info .bts button{flex:1;border-radius:12px;padding:12px;font-size:14px;font-weight:800;cursor:pointer;border:none}' +
+    '.oj-info .ok{background:#f0a500;color:#000}.oj-info .tout{background:#efe4cc!important;color:#5f5646;border:1px solid #d8c8a8!important;font-weight:600!important}' +
+    '.oj-feuille .oj-periode{font-size:19px!important;font-weight:800!important;letter-spacing:1px;margin:12px 0 6px!important;' +
+    'color:var(--matin)!important}.oj-feuille .oj-periode.a{color:var(--apm)!important}' +
+    // boutons Enregistrer / Annuler en haut du panneau, toujours visibles
+    '.oj-boutons{position:sticky;top:-14px;z-index:5;background:#f3e9d2;margin:-4px -14px 10px;padding:10px 14px;' +
+    'border-bottom:1.5px solid rgba(0,0,0,.12)}' +
     '.period-card.journee{background:rgba(240,165,0,0.07);border:1px solid rgba(240,165,0,.25);' +
     'border-left:4px solid var(--accent);padding:10px 14px}' +
     '.period-card.journee .qcase{margin-bottom:0}' +
@@ -256,6 +275,7 @@
     if (!ligne || !sM || !sA) return null;
     var lblM = sM.previousElementSibling, lblA = sA.previousElementSibling, boite = sM.parentNode;
     var blocA = [lblA, sA, $('em_apm').parentElement, $('em_use_apm'), $('em_chip_apm')];
+    lblM.classList.add('oj-periode', 'm'); lblA.classList.add('oj-periode', 'a');
     E = {};
     E.matin = decouper(boite, sM, [sM, $('em_matin').parentElement, $('em_use_matin'), $('em_chip_matin')], 'du matin', 'em_s_matin2', true);
     E.apm = decouper(boite, sA, [sA, $('em_apm').parentElement, $('em_use_apm'), $('em_chip_apm')], "de l'après-midi", 'em_s_apm2', true);
@@ -302,6 +322,12 @@
     var x = document.createElement('button'); x.type = 'button'; x.className = 'oj-ferme'; x.textContent = '✕';
     x.setAttribute('aria-label', 'Fermer');
     f.appendChild(x); f.appendChild(contenu);
+    // boutons Enregistrer / Annuler : remontés juste sous le titre
+    var enr = contenu.querySelector('.save-inline'), rang = enr && enr.parentElement;
+    if (rang && rang !== contenu) {
+      rang.classList.add('oj-boutons');
+      contenu.insertBefore(rang, contenu.children[1] || null);
+    }
     ligne.style.display = 'none';
     document.body.appendChild(fond); document.body.appendChild(f);
     document.body.style.overflow = 'hidden';
@@ -342,6 +368,56 @@
       }
       var r = await origSave.apply(this, arguments);
       fermerFeuille();
+      return r;
+    };
+  }
+
+  // ── 4. Nouvelle information : fenêtre beige clair à l'ouverture ───────
+  var infoDecidee = false;
+  function fenetreInfo(liste, dejaVu) {
+    var nouv = liste.filter(function (i) { return (i.ts || 0) > dejaVu; });
+    if (!nouv.length) return;
+    var info = nouv[0];                               // la plus récente
+    var fond = document.createElement('div'); fond.className = 'oj-fond';
+    var f = document.createElement('div'); f.className = 'oj-info';
+    f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
+    var idx = sortedInfos.indexOf(info);
+    f.innerHTML =
+      '<div class="tete"><span class="pt"></span>Nouvelle information</div>' +
+      '<h3>' + esc(info.titre || 'Information') + '</h3>' +
+      '<div class="dt">' + esc(info.date || '') + '</div>' +
+      '<div class="msg">' + esc(info.message || '').replace(/\n/g, '<br>') + '</div>' +
+      (info.pdfData ? '<button type="button" class="pdf">📄 ' + esc(info.pdfName || 'Document PDF') + '</button>'
+        : info.pdfUrl ? '<a class="pdf" target="_blank" rel="noopener" href="' + esc(info.pdfUrl) + '">📄 ' + esc(info.pdfName || 'Document PDF') + '</a>' : '') +
+      (nouv.length > 1 ? '<div class="plus">+ ' + (nouv.length - 1) + ' autre(s) nouvelle(s) information(s)</div>' : '') +
+      '<div class="bts"><button type="button" class="ok">✓ J\'ai lu</button>' +
+      '<button type="button" class="tout">Voir les infos</button></div>';
+    document.body.appendChild(fond); document.body.appendChild(f);
+    function fermer(voir) {
+      f.remove(); fond.remove();
+      var maxTs = Math.max.apply(null, liste.map(function (i) { return i.ts || 0; }));
+      if (typeof setLastInfoSeen === 'function') setLastInfoSeen(maxTs);
+      if (typeof updateInfoBadge === 'function') updateInfoBadge();
+      if (voir && typeof showTab === 'function' && $('infoTabBtn')) showTab('info', $('infoTabBtn'));
+    }
+    f.querySelector('.ok').onclick = function () { fermer(false); };
+    f.querySelector('.tout').onclick = function () { fermer(true); };
+    var pdf = f.querySelector('button.pdf');
+    if (pdf && typeof openPdfFromBase64 === 'function') pdf.onclick = function () { openPdfFromBase64(idx); };
+    setTimeout(function () { f.querySelector('.ok').focus(); }, 50);
+  }
+  var origInfos = window.renderInformations;
+  if (typeof origInfos === 'function') {
+    window.renderInformations = function () {
+      var r = origInfos.apply(this, arguments);
+      try {
+        if (!infoDecidee && typeof sortedInfos !== 'undefined' && typeof INFOS !== 'undefined' && INFOS.length) {
+          infoDecidee = true;                         // une seule fois par ouverture
+          var dejaVu = typeof getLastInfoSeen === 'function' ? getLastInfoSeen() : 0;
+          var infoOuvert = !$('page-info') || !$('page-info').classList.contains('hidden');
+          if (!infoOuvert) fenetreInfo(sortedInfos, dejaVu);
+        }
+      } catch (e) { /* jamais bloquant */ }
       return r;
     };
   }
