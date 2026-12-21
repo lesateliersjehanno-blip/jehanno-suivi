@@ -272,18 +272,27 @@
       d[i][j] = a[i - 1] === b[j - 1] ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]);
     return 2 * d[m][n] / (m + n);
   }
+  function racine(m) {                // sans pluriel ni lettres doublées : BARRA -> BARA
+    if (LOTS[m] || /^\d+$/.test(m)) return m;
+    if (m.length > 3 && /[sx]$/.test(m)) m = m.slice(0, -1);
+    return m.replace(/(.)\1+/g, '$1');
+  }
   function lots(ms) { return ms.filter(function (x) { return LOTS[x]; }).sort().join(' '); }
   function proches(a, b) {
     var ma = mots(a), mb = mots(b), ka = ma.join(''), kb = mb.join('');
     if (!ka || !kb) return false;
     if (ka === kb) return true;
     if ((ka.match(/\d+/g) || []).join() !== (kb.match(/\d+/g) || []).join()) return false;
-    if (lots(ma) !== lots(mb)) return false;
-    if (Math.min(ka.length, kb.length) >= 5 && ressemblance(ka, kb) >= 0.8) return true;
+    if (lots(ma) && lots(mb) && lots(ma) !== lots(mb)) return false;
+    ma = ma.map(racine); mb = mb.map(racine);
+    var ca = ma.join(''), cb = mb.join('');
+    if (ca === cb) return true;                       // BARA = BARRA, ATELIERS = ATELIER
+    if (Math.min(ca.length, cb.length) >= 5 && ressemblance(ca, cb) >= 0.8) return true;
+    var u = function (l) { return l.filter(function (x, i) { return l.indexOf(x) === i; }); };
+    ma = u(ma); mb = u(mb);
     var p = ma.length <= mb.length ? ma : mb, g = ma.length <= mb.length ? mb : ma;
     var dans = p.every(function (x) { return g.indexOf(x) >= 0; });
-    if (!dans || p.length >= g.length || p.join('').length < 4) return false;
-    return g.some(function (x) { return p.indexOf(x) < 0 && !LOTS[x]; });
+    return dans && p.length < g.length && p.join('').length >= 4;   // ATELIER dans ATELIER BOIS
   }
   function liste() {
     try { return (typeof CHANTIERS !== 'undefined' && CHANTIERS) ? CHANTIERS : []; } catch (e) { return []; }
