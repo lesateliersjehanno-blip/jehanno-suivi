@@ -36,7 +36,7 @@
     '.oj-partie.a.actif{border-color:var(--apm);background:rgba(208,96,44,.07)}' +
     // Mon mois : panneau « Modifier » fixe à l'écran
     '.oj-fond{position:fixed;inset:0;background:rgba(10,12,20,.6);z-index:2990}' +
-    '.oj-feuille{position:fixed;left:8px;right:8px;top:8px;max-height:calc(100vh - 16px);overflow:auto;z-index:3000;' +
+    '.oj-feuille{position:fixed;left:50%;transform:translateX(-50%);width:min(540px,calc(100vw - 16px));top:8px;max-height:calc(100vh - 16px);overflow:auto;z-index:3000;' +
     'background:#f3e9d2;border:3px solid #c98400;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);padding:14px 14px 12px}' +
     '.oj-feuille .edit-inline{background:transparent!important;border:none!important;padding:0!important}' +
     '.oj-feuille .edit-inline > div:first-child{font-size:22px!important;font-weight:800!important;line-height:1.2;' +
@@ -45,7 +45,7 @@
     'color:#fff;font-size:16px;cursor:pointer}.oj-ferme{background:#1c2033!important}' +
     '.toast{z-index:5000!important}' +
     // fenêtre « nouvelle information »
-    '.oj-info{position:fixed;left:14px;right:14px;top:50%;transform:translateY(-50%);max-height:82vh;overflow:auto;z-index:3100;' +
+    '.oj-info{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 28px));max-height:82vh;overflow:auto;z-index:3100;' +
     'background:#fbf5e8;color:#2b2a26;border:3px solid #f0a500;border-radius:18px;box-shadow:0 14px 50px rgba(0,0,0,.55);padding:18px 18px 16px}' +
     '.oj-info .tete{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#b06f00;font-weight:800}' +
     '.oj-info .tete .pt{width:10px;height:10px;border-radius:50%;background:#e04b4b;box-shadow:0 0 0 4px rgba(224,75,75,.2)}' +
@@ -267,7 +267,7 @@
       if (x[1].length >= 2) { x[2].cas.regler(false); reglerEdit(x[0], x[1][0]); x[2].sel2.set(x[1][1]); }
       else { x[2].cas.regler(true); }
     });
-    if (m && m === a && pm.length < 2) E.journee.regler(true);
+    // « Journée entière » reste décochée par défaut (le compagnon la coche s'il le veut)
   }
   function preparerEdit() {
     E = null;
