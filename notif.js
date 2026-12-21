@@ -380,8 +380,12 @@
   }
   function sansAccents(s) {
     return String(s).replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE')
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\//g, '-').toUpperCase();
   }
+  // Pour fiche-saisie.js (2e partie du matin / de l'après-midi)
+  window.OJ_confirmerChantier = function (val, suite) {
+    confirmerNouveau(sansAccents(String(val).replace(/\s+/g, ' ').trim()), suite);
+  };
   // Ce que tape le compagnon dans les recherches de chantier s'affiche en majuscules
   document.addEventListener('input', function (e) {
     var el = e.target;
@@ -411,4 +415,14 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
   else demarrer();
+
+  // Saisie en 2 parties, couleurs, panneau « Modifier » visible : fiche-saisie.js
+  // ESSAI : seulement sur ces fiches (vider la liste pour l'activer sur toutes)
+  var FICHES_ESSAI = ['dubus-alexandre'];
+  var enEssai = FICHES_ESSAI.length === 0 || FICHES_ESSAI.some(function (n) { return location.pathname.indexOf(n) >= 0; });
+  if (enEssai && document.getElementById('page-saisie') && !window.__ojFicheSaisie) {
+    var fs = document.createElement('script');
+    fs.src = 'fiche-saisie.js?v=1';
+    document.body.appendChild(fs);
+  }
 })();
