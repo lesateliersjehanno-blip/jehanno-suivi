@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════════
    fiche-saisie.js — chargé par notif.js dans toutes les fiches compagnons
-   1. Couleurs « crème + bandeau noyer »
+   1. Bleu marine d'origine ; panneau « Modifier » de Mon mois en beige
    2. Matin / après-midi coupés en 2 (cases Journée / Matinée / Après-midi entière)
       → enregistré dans le même champ : « GIBOIRE / ZORNIC » (moitié des heures chacun)
    3. Mon mois : le panneau « Modifier » reste visible à l'écran
@@ -13,27 +13,19 @@
 
   var SEP = ' / ';
 
-  // ── 1. Couleurs « crème + bandeau noyer » (choix R) ───────────────────
+  // ── 1. Couleurs : bleu marine d'origine, panneau « Modifier » en beige ──
   var css = document.createElement('style');
   css.textContent =
-    ':root{--bg:#e8dcc5;--surf:#f4ecdc;--surf2:#ebdfc8;--surf3:#dfcfb1;--accent:#d98a00;--accent2:#b06f00;' +
-    '--matin:#2d6cdf;--apm:#d0602c;--panier:#1e9e63;--success:#1e9e63;--danger:#d04545;' +
-    '--text:#1f2328;--muted:#7d838c;--muted2:#5c636c;--border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.16)}' +
-    'nav{background:#4a3426!important}nav .nav-sub{color:#d9c7b3!important}nav .user-name{color:#fff!important}' +
-    'nav > div:first-child > div:first-child{color:#f5b335!important}' +
-    '.sel option,.sem-sel option,.sel-inline option{background:#f4ecdc!important;color:#1f2328}' +
-    '.row-we td,.row-ferie td{background:#dccfb6!important;color:#8a8070!important}' +
-    '.row-we .badge-wk,.row-ferie .badge-wk{background:#cdbd9f!important;color:#5c5446!important}' +
-    '.badge-wk{background:#4a3426!important;color:#fff!important}' +
-    '.period-card.matin{background:#e9edf3!important}.period-card.apm{background:#f6e6da!important}' +
-    '.period-card.panier-card{background:#e2efe3!important}' +
-    '.submit{color:#fff!important}' +
+    // le panneau beige a ses propres couleurs (texte foncé)
+    '.oj-feuille{--surf:#fbf6ea;--surf2:#efe4cc;--surf3:#e6d7b8;--text:#2b2a26;--muted:#7a6f5e;--muted2:#5f5646;' +
+    '--border:rgba(0,0,0,0.10);--border2:rgba(0,0,0,0.20);--matin:#2d6cdf;--apm:#c0531f;--panier:#1e9e63;color:#2b2a26}' +
+    '.oj-feuille .sel option,.oj-feuille .sel-inline option{background:#fbf6ea;color:#2b2a26}' +
     // cases à cocher
     '.qcase{display:inline-flex;align-items:center;gap:8px;background:var(--surf2);border:1.5px solid var(--border2);' +
     'border-radius:20px;padding:5px 12px 5px 8px;font-size:11px;color:var(--text);margin-bottom:8px;cursor:pointer;user-select:none;' +
     'align-self:flex-start;width:auto}' +
     '.qcase .box{flex-shrink:0;width:16px;height:16px;border-radius:4px;border:2px solid var(--muted2);display:flex;' +
-    'align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff}' +
+    'align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#000}' +
     '.qcase[aria-checked="true"]{border-color:var(--accent)}' +
     '.qcase[aria-checked="true"] .box{background:var(--accent);border-color:var(--accent)}' +
     '.qcase[aria-checked="true"] .box::after{content:"✓"}' +
@@ -43,15 +35,15 @@
     '.oj-partie.actif{border:2px solid var(--matin);border-radius:10px;padding:8px 10px;margin:6px 0 8px;background:rgba(45,108,223,.07)}' +
     '.oj-partie.a.actif{border-color:var(--apm);background:rgba(208,96,44,.07)}' +
     // Mon mois : panneau « Modifier » fixe à l'écran
-    '.oj-fond{position:fixed;inset:0;background:rgba(40,25,15,.45);z-index:2990}' +
+    '.oj-fond{position:fixed;inset:0;background:rgba(10,12,20,.6);z-index:2990}' +
     '.oj-feuille{position:fixed;left:8px;right:8px;bottom:8px;max-height:86vh;overflow:auto;z-index:3000;' +
-    'background:#fffaf0;border:3px solid #4a3426;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:14px 14px 12px}' +
+    'background:#f3e9d2;border:3px solid #c98400;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);padding:14px 14px 12px}' +
     '.oj-feuille .edit-inline{background:transparent!important;border:none!important;padding:0!important}' +
     '.oj-feuille .edit-inline > div:first-child{font-size:14px!important;padding-right:36px;margin-bottom:8px!important}' +
     '.oj-ferme{position:absolute;top:8px;right:10px;width:32px;height:32px;border-radius:50%;border:none;background:#4a3426;' +
-    'color:#fff;font-size:16px;cursor:pointer}' +
+    'color:#fff;font-size:16px;cursor:pointer}.oj-ferme{background:#1c2033!important}' +
     '.toast{z-index:5000!important}' +
-    '.period-card.journee{background:#f3e4c4;border:1px solid rgba(240,165,0,.25);' +
+    '.period-card.journee{background:rgba(240,165,0,0.07);border:1px solid rgba(240,165,0,.25);' +
     'border-left:4px solid var(--accent);padding:10px 14px}' +
     '.period-card.journee .qcase{margin-bottom:0}' +
     '.oj-cache{display:none!important}' +
@@ -61,8 +53,6 @@
     'border:1px solid var(--border2);border-radius:var(--rs,8px);padding:8px 12px;margin:10px 0 6px}' +
     '.oj-obs span.t{font-size:12px;color:var(--muted2)}.oj-obs .qcase{margin:0;padding:6px 10px}';
   document.head.appendChild(css);
-  var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', '#4a3426');
 
   // ── Outils ────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
