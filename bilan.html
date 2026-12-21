@@ -66,6 +66,11 @@ h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6f6654;marg
 .tel .rac button.ok{display:inline-block}
 .tel #q{padding:4px 12px;border-radius:20px;height:34px}.tel #q::placeholder{font-size:13px}
 .tel #toutAucun{display:none}
+.vues{display:flex;gap:6px;margin:0 0 10px}
+.vues button{flex:1;background:#f2e9d8;border:1.5px solid rgba(0,0,0,.14);border-radius:20px;padding:7px 10px;font-size:13px;color:#2b2a26;cursor:pointer}
+.vues button[aria-pressed="true"]{background:#1e8e5a;border-color:#1e8e5a;color:#fff;font-weight:600}
+.tel .vues button{padding:6px 8px;font-size:12px}
+.ch.fini{opacity:.6}.ch .fin{color:#6f6654;font-size:11px;font-weight:600}
 .repliee .periode .dates,.repliee .periode .rac,.repliee .periode h2{display:none}
 .repliee .periode .resume{display:flex}
 .tel.repliee .liste{max-height:none}
@@ -90,6 +95,7 @@ h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6f6654;marg
   </div>
   <div class="card choix" style="--c:#1e8e5a">
     <h2>2. Chantiers</h2>
+    <div class="vues" role="group" aria-label="Chantiers affichés"><button type="button" data-vue="cours" aria-pressed="true">🟢 En cours</button><button type="button" data-vue="tous" aria-pressed="false">📁 Tous</button></div>
     <input type="search" id="q" placeholder="Rechercher un chantier" aria-label="Rechercher un chantier">
     <div class="rac" id="toutAucun"><button type="button" id="tous">Tout cocher</button><button type="button" id="aucun">Tout décocher</button></div>
     <div class="liste" id="liste"><div class="vide">Chargement…</div></div>
@@ -142,6 +148,8 @@ $('og1').onclick=()=>onglet(false); $('og2').onclick=()=>onglet(true);
 let TRI='heures';   // tri du bilan : 'heures' ou 'alpha'
 let MODE='mois', PREMIER={};   // début de chaque chantier (première saisie)
 let LIGNES=[], PRET=false, coches=new Set(), parCh=new Map(), NOMS={};
+let VUE='cours', EN_COURS=null;   // chantiers de la liste des compagnons (null = liste illisible : tout afficher)
+const fini = k => EN_COURS!==null && !EN_COURS.has(k);
 
 function construire(saisies){
   const m=new Map(), graph={};
@@ -167,7 +175,7 @@ const periodeOk = () => $('du').value && $('au').value && $('du').value<=$('au')
 const periode = () => LIGNES.filter(l=>l.d>=$('du').value&&l.d<=$('au').value);
 const choisis = () => [...coches].filter(k=>parCh.has(k));
 const affiches = () => { const q=norm($('q').value).split(' ').filter(Boolean);
-  return [...parCh.keys()].filter(k=>q.every(x=>k.includes(x))).sort((a,b)=>tri(NOMS[a],NOMS[b])); };
+  return [...parCh.keys()].filter(k=>q.every(x=>k.includes(x)) && (VUE==='tous'||!fini(k))).sort((a,b)=>tri(NOMS[a],NOMS[b])); };
 
 function recalculer(){
   if(!PRET) return;
@@ -180,7 +188,7 @@ function recalculer(){
 }
 function dessiner(){
   const a=affiches();
-  $('liste').innerHTML=a.length?a.map(k=>`<label class="ch${coches.has(k)?' on':''}"><input type="checkbox" data-k="${esc(k)}"${coches.has(k)?' checked':''}><span>${esc(NOMS[k])}${MODE==='debut'?`<small>depuis le ${fr(PREMIER[k])}</small>`:''}</span><b>${fh(parCh.get(k))}<small>${fs(parCh.get(k))}</small></b></label>`).join('')
+  $('liste').innerHTML=a.length?a.map(k=>`<label class="ch${coches.has(k)?' on':''}${fini(k)?' fini':''}"><input type="checkbox" data-k="${esc(k)}"${coches.has(k)?' checked':''}><span>${esc(NOMS[k])}${fini(k)?' <span class="fin">✔ terminé</span>':''}${MODE==='debut'?`<small>depuis le ${fr(PREMIER[k])}</small>`:''}</span><b>${fh(parCh.get(k))}<small>${fs(parCh.get(k))}</small></b></label>`).join('')
     :`<div class="vide">${periodeOk()?'Aucun chantier trouvé sur cette période.':'Vérifie les deux dates.'}</div>`;
   bilan();
 }
@@ -188,7 +196,7 @@ function somme(ls,f){ const o=new Map(); ls.forEach(l=>{const k=f(l);o.set(k,(o.
 function moisFr(m){ return new Date(m+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'}); }
 function bilan(){
   const ks=choisis(), n=ks.length; $('xl').disabled=!n; $('res').hidden=!n&&!TEL;
-  if(!n){ $('res').innerHTML='<h2>Bilan</h2><div class="vide">Coche au moins un chantier dans l\'onglet « Chantiers ».</div>'; $('info').textContent=periodeOk()?`${parCh.size} chantier(s) sur la période. Coche ceux que tu veux.`:'Période incorrecte'; return; }
+  if(!n){ $('res').innerHTML='<h2>Bilan</h2><div class="vide">Coche au moins un chantier dans l\'onglet « Chantiers ».</div>'; $('info').textContent=periodeOk()?`${affiches().length} chantier(s) sur la période. Coche ceux que tu veux.`:'Période incorrecte'; return; }
   const ls=periode().filter(l=>coches.has(l.k)), tot=ls.reduce((s,l)=>s+l.t,0);
   $('info').innerHTML=`${n} chantier${n>1?'s':''} coché${n>1?'s':''}<br><b>${fh(tot)} · ${fs(tot)}</b>`;
   const bloc=(t,r)=>{ const mx=Math.max(...r.map(x=>x[1]),1);
@@ -218,6 +226,8 @@ $('q').oninput=dessiner;
 $('res').addEventListener('click',e=>{const b=e.target.closest('[data-tri]');if(b){TRI=b.dataset.tri;bilan();}});
 $('tous').onclick=()=>{affiches().forEach(k=>coches.add(k));dessiner();};
 $('aucun').onclick=()=>{coches.clear();dessiner();};
+document.querySelector('.vues').addEventListener('click',e=>{const b=e.target.closest('[data-vue]'); if(!b) return;
+  VUE=b.dataset.vue; document.querySelectorAll('.vues [data-vue]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); dessiner();});
 function raccourci(p){
   const a=new Date(), y=a.getFullYear(), m=a.getMonth(); let d,f;
   if(p==='mois'){d=new Date(y,m,1);f=new Date(y,m+1,0);}
@@ -321,7 +331,8 @@ $('xl').onclick=async()=>{
     firebase.initializeApp(FIREBASE_CONFIG);
     if(!(await ACCES.bureau())) return;           // appareil non autorisé (acces.js)
     const db=firebase.database();
-    const [h,s]=await Promise.all([db.ref('config/heuresJour').once('value').catch(()=>null),db.ref('saisies').once('value')]);
+    const [h,s,c]=await Promise.all([db.ref('config/heuresJour').once('value').catch(()=>null),db.ref('saisies').once('value'),db.ref('chantiers').once('value').catch(()=>null)]);
+    const lc=c&&c.val(); if(lc) EN_COURS=new Set(Object.values(lc).filter(x=>typeof x==='string'&&x.trim()).map(norm));
     const v=h&&h.val(); if(Array.isArray(v)&&v.length>=6) HEURES=[0,1,2,3,4,5,6].map(i=>[+((v[i]||[])[0]||0),+((v[i]||[])[1]||0)]);
     LIGNES=construire(s.val()||{}); LIGNES.forEach(l=>{ if(!PREMIER[l.k]||l.d<PREMIER[l.k]) PREMIER[l.k]=l.d; }); PRET=true; recalculer();
   }catch(e){ console.error(e); $('liste').innerHTML='<div class="vide err">Chargement impossible. Vérifie la connexion internet puis recharge la page.</div>'; }
