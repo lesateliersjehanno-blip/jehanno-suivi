@@ -29,15 +29,28 @@
     '.period-card.panier-card{background:#e2efe3!important}' +
     '.submit{color:#fff!important}' +
     // cases à cocher
-    '.qcase{display:flex;align-items:center;gap:10px;background:var(--surf2);border:1.5px solid var(--border2);' +
-    'border-radius:var(--rs,8px);padding:10px 12px;font-size:12px;color:var(--text);margin-bottom:10px;cursor:pointer;user-select:none}' +
-    '.qcase .box{flex-shrink:0;width:20px;height:20px;border-radius:5px;border:2px solid var(--muted2);display:flex;' +
-    'align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff}' +
+    '.qcase{display:inline-flex;align-items:center;gap:8px;background:var(--surf2);border:1.5px solid var(--border2);' +
+    'border-radius:20px;padding:5px 12px 5px 8px;font-size:11px;color:var(--text);margin-bottom:8px;cursor:pointer;user-select:none;' +
+    'align-self:flex-start;width:auto}' +
+    '.qcase .box{flex-shrink:0;width:16px;height:16px;border-radius:4px;border:2px solid var(--muted2);display:flex;' +
+    'align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff}' +
     '.qcase[aria-checked="true"]{border-color:var(--accent)}' +
     '.qcase[aria-checked="true"] .box{background:var(--accent);border-color:var(--accent)}' +
     '.qcase[aria-checked="true"] .box::after{content:"✓"}' +
-    '.qcase.petit{padding:7px 10px;font-size:11px;margin:4px 0 6px}' +
-    '.quart{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted2);margin:8px 0 4px}' +
+    '.qcase.petit{padding:4px 10px 4px 7px;font-size:10.5px;margin:2px 0 6px}' +
+    '.quart{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--matin);margin:0 0 6px}' +
+    '.oj-partie.a .quart{color:var(--apm)}' +
+    '.oj-partie.actif{border:2px solid var(--matin);border-radius:10px;padding:8px 10px;margin:6px 0 8px;background:rgba(45,108,223,.07)}' +
+    '.oj-partie.a.actif{border-color:var(--apm);background:rgba(208,96,44,.07)}' +
+    // Mon mois : panneau « Modifier » fixe à l'écran
+    '.oj-fond{position:fixed;inset:0;background:rgba(40,25,15,.45);z-index:2990}' +
+    '.oj-feuille{position:fixed;left:8px;right:8px;bottom:8px;max-height:86vh;overflow:auto;z-index:3000;' +
+    'background:#fffaf0;border:3px solid #4a3426;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:14px 14px 12px}' +
+    '.oj-feuille .edit-inline{background:transparent!important;border:none!important;padding:0!important}' +
+    '.oj-feuille .edit-inline > div:first-child{font-size:14px!important;padding-right:36px;margin-bottom:8px!important}' +
+    '.oj-ferme{position:absolute;top:8px;right:10px;width:32px;height:32px;border-radius:50%;border:none;background:#4a3426;' +
+    'color:#fff;font-size:16px;cursor:pointer}' +
+    '.toast{z-index:5000!important}' +
     '.period-card.journee{background:#f3e4c4;border:1px solid rgba(240,165,0,.25);' +
     'border-left:4px solid var(--accent);padding:10px 14px}' +
     '.period-card.journee .qcase{margin-bottom:0}' +
@@ -130,20 +143,26 @@
   function decouper(conteneur, avant, elements, nomPeriode, idRecherche2, petit) {
     var lbl1 = document.createElement('div'); lbl1.className = 'quart oj-cache';
     lbl1.textContent = '1ʳᵉ partie ' + nomPeriode;
-    var lbl2 = document.createElement('div'); lbl2.className = 'quart oj-cache';
+    var lbl2 = document.createElement('div'); lbl2.className = 'quart';
     lbl2.textContent = '2ᵉ partie ' + nomPeriode;
-    var sel2 = selecteur(idRecherche2, petit); sel2.el.classList.add('oj-cache');
+    var sel2 = selecteur(idRecherche2, petit);
+    var code = nomPeriode === 'du matin' ? 'm' : 'a';
+    // chaque partie dans son cadre (visible seulement quand la période est coupée)
+    var cadre1 = document.createElement('div'); cadre1.className = 'oj-partie ' + code;
+    var cadre2 = document.createElement('div'); cadre2.className = 'oj-partie actif oj-cache ' + code;
+    elements[0].parentNode.insertBefore(cadre1, elements[0]);
+    cadre1.appendChild(lbl1);
+    elements.forEach(function (n) { cadre1.appendChild(n); });
+    cadre1.parentNode.insertBefore(cadre2, cadre1.nextSibling);
+    cadre2.appendChild(lbl2); cadre2.appendChild(sel2.el);
     var cas = caseACocher((nomPeriode === 'du matin' ? 'Matinée' : 'Après-midi') + ' entière', true, function (entiere) {
-      lbl1.classList.toggle('oj-cache', entiere); lbl2.classList.toggle('oj-cache', entiere);
-      sel2.el.classList.toggle('oj-cache', entiere);
+      lbl1.classList.toggle('oj-cache', entiere);
+      cadre1.classList.toggle('actif', !entiere);
+      cadre2.classList.toggle('oj-cache', entiere);
       sel2.set('');                                   // liste à jour des chantiers
     }, petit);
-    conteneur.insertBefore(cas, avant);
-    conteneur.insertBefore(lbl1, elements[0]);
-    var dernier = elements[elements.length - 1];
-    dernier.parentNode.insertBefore(lbl2, dernier.nextSibling);
-    lbl2.parentNode.insertBefore(sel2.el, lbl2.nextSibling);
-    return { cas: cas, sel2: sel2 };
+    conteneur.insertBefore(cas, avant === elements[0] ? cadre1 : avant);
+    return { cas: cas, sel2: sel2, cadre1: cadre1 };
   }
 
   // Assemble la valeur d'une période ; null = erreur déjà signalée
@@ -166,7 +185,7 @@
     S.matin = decouper(cm, lblM.nextSibling, [$('smatin'), $('selMatin').parentElement, $('useMatin'), $('chipMatin')], 'du matin', 'smatin2');
     S.apm = decouper(ca, ca.querySelector('.period-lbl').nextSibling, [$('sapm'), $('selApm').parentElement, $('useApm'), $('chipApm')], "de l'après-midi", 'sapm2');
     var carte = document.createElement('div'); carte.className = 'period-card journee';
-    S.journee = caseACocher('Journée entière (même chantier toute la journée)', false, function (v) {
+    S.journee = caseACocher('Journée entière', false, function (v) {
       ca.classList.toggle('oj-cache', v);
       S.matin.cas.classList.toggle('oj-cache', v);
       if (v) S.matin.cas.regler(true);
@@ -272,11 +291,36 @@
         remplirEdit(s.matin || '', s.apm || '');
         if (parties(s.matin).length >= 2) reglerEdit('matin', parties(s.matin)[0]);
         if (parties(s.apm).length >= 2) reglerEdit('apm', parties(s.apm)[0]);
-        // le panneau reste visible à l'écran
-        setTimeout(function () { ligne.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 60);
+        ouvrirFeuille(ligne);                           // panneau fixe à l'écran
       }
       return r;
     };
+  }
+
+  // Le panneau « Modifier » sort du tableau et s'affiche fixe, par-dessus l'écran
+  function fermerFeuille() {
+    var f = document.querySelector('.oj-feuille'), b = document.querySelector('.oj-fond');
+    if (f) f.remove(); if (b) b.remove();
+    document.body.style.overflow = '';
+  }
+  function ouvrirFeuille(ligne) {
+    fermerFeuille();
+    var contenu = ligne.querySelector('.edit-inline'); if (!contenu) return;
+    var fond = document.createElement('div'); fond.className = 'oj-fond';
+    var f = document.createElement('div'); f.className = 'oj-feuille';
+    f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'oj-ferme'; x.textContent = '✕';
+    x.setAttribute('aria-label', 'Fermer');
+    f.appendChild(x); f.appendChild(contenu);
+    ligne.style.display = 'none';
+    document.body.appendChild(fond); document.body.appendChild(f);
+    document.body.style.overflow = 'hidden';
+    var annuler = function () { if (typeof cancelEdit === 'function') cancelEdit(); else fermerFeuille(); };
+    x.onclick = annuler; fond.onclick = annuler;
+  }
+  var origCancel = window.cancelEdit;
+  if (typeof origCancel === 'function') {
+    window.cancelEdit = function () { fermerFeuille(); return origCancel.apply(this, arguments); };
   }
 
   var origRepeat = window.repeatPrevious;
@@ -306,7 +350,9 @@
           else { puce.style.display = 'none'; sel.value = ''; }
         });
       }
-      return origSave.apply(this, arguments);
+      var r = await origSave.apply(this, arguments);
+      fermerFeuille();
+      return r;
     };
   }
 
