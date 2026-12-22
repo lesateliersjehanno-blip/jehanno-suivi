@@ -13,9 +13,19 @@
 
   var SEP = ' / ';
 
-  // ── 1. Couleurs : bleu marine d'origine, panneau « Modifier » en beige ──
+  // ── 1. Couleurs : gris foncé + police blanche, panneau « Modifier » en beige ──
   var css = document.createElement('style');
   css.textContent =
+    // fond gris foncé (choix 26), police blanche ; chantiers : matin jaune pâle, après-midi terracotta (gras)
+    ':root{--bg:#41464d;--surf:#50555b;--surf2:#5e6268;--surf3:#6b6f74;--text:#ffffff;--muted:#d0d1d2;--muted2:#e6e7e8;' +
+    '--border:rgba(255,255,255,0.14);--border2:rgba(255,255,255,0.26);--matin:#fff1a8;--apm:#f0956f}' +
+    'nav h1,.date-num,.tab.active,.info-title,.sem-day-lbl,.month-lbl,.hi-date,.login-logo,.today-badge,' +
+    '[style*="color:var(--accent)"]:not(.oj-feuille *):not(.oj-info *){color:#ffffff!important}' +
+    '.tab.active{border-bottom-color:#ffffff}' +
+    '.tm,.ta{font-weight:700}' +
+    '.row-we td,.row-ferie td{background:#33373c;color:#aaacaf}' +
+    '.row-we .badge-wk,.row-ferie .badge-wk{background:#5e6268;color:#aaacaf}' +
+    '.sem-sel option,.sel option,.sel-inline option{background:#41464d}' +
     // le panneau beige a ses propres couleurs (texte foncé)
     '.oj-feuille{--surf:#fbf6ea;--surf2:#efe4cc;--surf3:#e6d7b8;--text:#2b2a26;--muted:#7a6f5e;--muted2:#5f5646;' +
     '--border:rgba(0,0,0,0.10);--border2:rgba(0,0,0,0.20);--matin:#2d6cdf;--apm:#c0531f;--panier:#1e9e63;color:#2b2a26}' +
