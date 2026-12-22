@@ -50,6 +50,7 @@ body{color-scheme:light;background:#f2e9d8;color:#2b2a26;font-family:'DM Mono',m
 .cs.ok{color:#1e8e5a}
 .tot-manque{width:100%;max-width:360px;margin:-6px 0 14px;padding:8px 12px;border-radius:10px;background:#fdecea;border:1.5px solid #e6a39b;color:#c0392b;font-family:'DM Mono',monospace;font-size:12px;text-align:center}
 .tot-manque.ok{background:#e9f5ec;border-color:#9fd1ad;color:#2e7d32}
+.tot-manque select{margin-left:6px;font:inherit;font-weight:700;color:inherit;background:#fffdf8;border:1.5px solid currentColor;border-radius:8px;padding:2px 6px;cursor:pointer}
 .tot-manque b{font-family:'Syne',sans-serif;font-size:15px}
 .statut-tabs{display:flex;gap:6px;width:100%;max-width:360px;margin-bottom:14px}
 .stab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fffdf8;border:1.5px solid var(--t,rgba(0,0,0,0.14));border-radius:10px;padding:7px 4px;color:var(--t,#8a7f6b);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;transition:background .15s,color .15s}
@@ -169,6 +170,7 @@ const COMPAGNONS = [
   { name: "POLLET THOMAS", slug: "pollet-thomas" },
   { name: "DELAMONNERAYE BAUDOUIN", slug: "delamonneraye-baudouin" },
   { name: "OLIVIER JEHANNO", slug: "olivier-jehanno" },
+  { name: "INTERIM QUENTIN", slug: "interim-quentin" },
 ];
 
 // Sépare "NOM PRENOM" -> { prenom, nom } : le dernier mot est considéré
@@ -349,23 +351,32 @@ function isFerieDate(iso){return feriesFR(parseInt(iso.slice(0,4),10)).has(iso);
 // (jours ouvrés du 1er à aujourd'hui, hors jours fériés déclarés _FERIE)
 let HJ = null;   // heures par demi-journée : [[matin, apm] × 7], lundi = 0 (config/heuresJour)
 function missingCounts(saisies) {
-  const now = new Date();
-  let manqueMatin = 0, manqueApm = 0, heures = 0, heuresJour = 0;
-  for (let d = 1; d <= now.getDate(); d++) {
-    const date = new Date(now.getFullYear(), now.getMonth(), d);
-    const jourIdx = date.getDay();
+  // matins / après-midis manquants ce mois (statut de chaque compagnon, inchangé)
+  // + heures non saisies : ce mois et depuis la 1re saisie, jusqu'à aujourd'hui inclus (mêmes règles que le lanceur)
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const isoOf = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+  const debutMois = isoOf(new Date(now.getFullYear(), now.getMonth(), 1));
+  const premiere = Object.keys(saisies || {}).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && saisies[k] &&
+                     (saisies[k].matin || saisies[k].apm)).sort()[0] || null;
+  let manqueMatin = 0, manqueApm = 0, heures = 0, heuresTot = 0;
+  const depart = premiere && premiere < debutMois ? premiere : debutMois;
+  const p = depart.split('-').map(Number);
+  for (let dt = new Date(p[0], p[1] - 1, p[2]); dt <= now; dt.setDate(dt.getDate() + 1)) {
+    const jourIdx = dt.getDay();
     if (jourIdx === 0 || jourIdx === 6) continue;
-    const iso = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const iso = isoOf(dt);
     if (isFerieDate(iso)) continue;
     const s = saisies[iso];
-    const ferieMatin = s && s.matin === '_FERIE';
-    const ferieApm = s && s.apm === '_FERIE';
     const hj = (HJ && HJ[(jourIdx + 6) % 7]) || [0, 0];
-    const auj = d === now.getDate();
-    if (!ferieMatin && (!s || !s.matin)) { manqueMatin++; const x = parseFloat(hj[0]) || 0; heures += x; if (auj) heuresJour += x; }
-    if (!ferieApm && (!s || !s.apm)) { manqueApm++; const x = parseFloat(hj[1]) || 0; heures += x; if (auj) heuresJour += x; }
+    const dansMois = iso >= debutMois, compte = premiere && iso >= premiere;
+    [['matin', 0], ['apm', 1]].forEach(([ch, i]) => {
+      if ((s && s[ch] === '_FERIE') || (s && s[ch])) return;
+      const x = parseFloat(hj[i]) || 0;
+      if (dansMois) { if (i === 0) manqueMatin++; else manqueApm++; if (compte && iso < isoOf(now)) heures += x; }   // heures : jusqu'à hier
+      if (compte) heuresTot += x;
+    });
   }
-  return { manqueMatin, manqueApm, heures, heuresJour };
+  return { manqueMatin, manqueApm, heures, heuresTot };
 }
 
 let db;
@@ -376,7 +387,7 @@ async function loadMissing(c) {
   try {
     const snap = await db.ref('saisies/' + userKey(c.name)).once('value');
     const saisies = snap.exists() ? snap.val() : {};
-    const { manqueMatin, manqueApm, heures, heuresJour } = missingCounts(saisies);
+    const { manqueMatin, manqueApm, heures, heuresTot } = missingCounts(saisies);
     const total = manqueMatin + manqueApm;
     let texte, statut;
     if (total === 0) {
@@ -388,7 +399,8 @@ async function loadMissing(c) {
       texte = parts.join(' · ') + ' à compléter';
       statut = total > 10 ? 'danger' : 'warn';
     }
-    MISSING[c.slug] = { total, statut, texte, heures, heuresJour };
+    SAIS[c.slug] = saisies;
+    MISSING[c.slug] = { total, statut, texte, heures, heuresTot };
     afficherStatut(c.slug);
     majTotalManque();
     applyFilter();
@@ -397,20 +409,53 @@ async function loadMissing(c) {
   }
 }
 
-// Total des heures non saisies, tous compagnons, du 1er du mois à aujourd'hui inclus
+// ══ Heures non saisies, mois par mois (menu déroulant) ══
+// Jours ouvrés lun-ven hors fériés, depuis la 1re saisie du compagnon, jusqu'à hier au plus tard.
+let SAIS = {};              // slug -> saisies du compagnon
+let MOIS_CHOISI = null;     // "AAAA-MM" (null = mois en cours)
+const MOIS_FR = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const isoJ = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+function premiereSaisie(sa) {
+  return Object.keys(sa || {}).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && sa[k] && (sa[k].matin || sa[k].apm)).sort()[0] || null;
+}
+function heuresNonSaisiesMois(sa, an, mo) {
+  const prem = premiereSaisie(sa);
+  if (!prem || !HJ) return 0;
+  const hier = new Date(); hier.setHours(0, 0, 0, 0); hier.setDate(hier.getDate() - 1);
+  let h = 0;
+  for (let dt = new Date(an, mo, 1); dt.getMonth() === mo && dt <= hier; dt.setDate(dt.getDate() + 1)) {
+    const w = dt.getDay(), iso = isoJ(dt);
+    if (w === 0 || w === 6 || iso < prem || isFerieDate(iso)) continue;
+    const e = sa[iso] || {}, hj = HJ[(w + 6) % 7] || [0, 0];
+    if (!e.matin) h += parseFloat(hj[0]) || 0;
+    if (!e.apm) h += parseFloat(hj[1]) || 0;
+  }
+  return h;
+}
 function majTotalManque() {
   const el = document.getElementById('totManque');
   if (!el || !HJ) return;
-  const v = Object.values(MISSING);
-  const h = v.reduce((a, m) => a + (m.heures || 0), 0), n = v.filter(m => m.heures > 0).length;
-  const auj = new Date().toLocaleDateString('fr-FR');
+  const now = new Date(), courant = isoJ(now).slice(0, 7);
+  const choix = MOIS_CHOISI || courant;
+  // liste des mois : de la plus ancienne 1re saisie jusqu'au mois en cours
+  const prems = Object.values(SAIS).map(premiereSaisie).filter(Boolean).sort();
+  const debut = (prems[0] || courant).slice(0, 7);
+  const opts = [];
+  for (let d = new Date(+debut.slice(0, 4), +debut.slice(5, 7) - 1, 1); isoJ(d).slice(0, 7) <= courant; d.setMonth(d.getMonth() + 1))
+    opts.unshift(isoJ(d).slice(0, 7));
+  const an = +choix.slice(0, 4), mo = +choix.slice(5, 7) - 1;
+  let h = 0, n = 0;
+  for (const sa of Object.values(SAIS)) { const x = heuresNonSaisiesMois(sa, an, mo); h += x; if (x) n++; }
   const fh = x => (Math.round(x * 100) / 100).toString().replace('.', ',') + ' h';
+  const hier = new Date(); hier.setDate(hier.getDate() - 1);
+  const quand = choix === courant ? `au ${hier.toLocaleDateString('fr-FR')}` : '';
+  const menu = `<select id="moisManque" onchange="MOIS_CHOISI=this.value;majTotalManque()">` +
+    opts.map(m => `<option value="${m}"${m === choix ? ' selected' : ''}>${MOIS_FR[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}</option>`).join('') +
+    `</select>`;
   el.style.display = '';
   el.className = 'tot-manque' + (h ? '' : ' ok');
-  const hjr = v.reduce((a, m) => a + (m.heuresJour || 0), 0), nj = v.filter(m => m.heuresJour > 0).length;
-  el.innerHTML = h ? `⚠ Non saisi aujourd'hui : <b>${fh(hjr)}</b> · ${nj} compagnon${nj > 1 ? 's' : ''}<br>`
-                   + `Ce mois au ${auj} : <b>${fh(h)}</b> · ${n} compagnon${n > 1 ? 's' : ''}`
-                   : `✅ Tout est saisi au ${auj}`;
+  el.innerHTML = (h ? `⚠ Non saisi ` : `✅ Tout est saisi `) + menu + ` ${quand}` +
+    (h ? ` : <b>${fh(h)}</b> · ${n} compagnon${n > 1 ? 's' : ''}` : '');
 }
 
 function afficherStatut(slug) {
