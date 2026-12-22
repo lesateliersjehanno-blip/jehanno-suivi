@@ -48,6 +48,9 @@ body{color-scheme:light;background:#f2e9d8;color:#2b2a26;font-family:'DM Mono',m
 .cs.warn{color:#b5790a}
 .cs.danger{color:#c0392b}
 .cs.ok{color:#1e8e5a}
+.tot-manque{width:100%;max-width:360px;margin:-6px 0 14px;padding:8px 12px;border-radius:10px;background:#fdecea;border:1.5px solid #e6a39b;color:#c0392b;font-family:'DM Mono',monospace;font-size:12px;text-align:center}
+.tot-manque.ok{background:#e9f5ec;border-color:#9fd1ad;color:#2e7d32}
+.tot-manque b{font-family:'Syne',sans-serif;font-size:15px}
 .statut-tabs{display:flex;gap:6px;width:100%;max-width:360px;margin-bottom:14px}
 .stab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fffdf8;border:1.5px solid var(--t,rgba(0,0,0,0.14));border-radius:10px;padding:7px 4px;color:var(--t,#8a7f6b);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;transition:background .15s,color .15s}
 .stab b{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;line-height:1}
@@ -86,6 +89,7 @@ body{color-scheme:light;background:#f2e9d8;color:#2b2a26;font-family:'DM Mono',m
   <button class="stab" data-s="warn" onclick="setStatut('warn')"><b id="n-warn">–</b>Orange</button>
   <button class="stab" data-s="ok" onclick="setStatut('ok')"><b id="n-ok">–</b>À jour</button>
 </div>
+<div class="tot-manque" id="totManque" style="display:none"></div>
 <div class="list" id="list">
   <div class="loading">Chargement...</div>
 </div>
@@ -343,9 +347,10 @@ function isFerieDate(iso){return feriesFR(parseInt(iso.slice(0,4),10)).has(iso);
 
 // Calcule le nombre de matins/après-midis non saisis ce mois-ci
 // (jours ouvrés du 1er à aujourd'hui, hors jours fériés déclarés _FERIE)
+let HJ = null;   // heures par demi-journée : [[matin, apm] × 7], lundi = 0 (config/heuresJour)
 function missingCounts(saisies) {
   const now = new Date();
-  let manqueMatin = 0, manqueApm = 0;
+  let manqueMatin = 0, manqueApm = 0, heures = 0, heuresJour = 0;
   for (let d = 1; d <= now.getDate(); d++) {
     const date = new Date(now.getFullYear(), now.getMonth(), d);
     const jourIdx = date.getDay();
@@ -355,10 +360,12 @@ function missingCounts(saisies) {
     const s = saisies[iso];
     const ferieMatin = s && s.matin === '_FERIE';
     const ferieApm = s && s.apm === '_FERIE';
-    if (!ferieMatin && (!s || !s.matin)) manqueMatin++;
-    if (!ferieApm && (!s || !s.apm)) manqueApm++;
+    const hj = (HJ && HJ[(jourIdx + 6) % 7]) || [0, 0];
+    const auj = d === now.getDate();
+    if (!ferieMatin && (!s || !s.matin)) { manqueMatin++; const x = parseFloat(hj[0]) || 0; heures += x; if (auj) heuresJour += x; }
+    if (!ferieApm && (!s || !s.apm)) { manqueApm++; const x = parseFloat(hj[1]) || 0; heures += x; if (auj) heuresJour += x; }
   }
-  return { manqueMatin, manqueApm };
+  return { manqueMatin, manqueApm, heures, heuresJour };
 }
 
 let db;
@@ -369,7 +376,7 @@ async function loadMissing(c) {
   try {
     const snap = await db.ref('saisies/' + userKey(c.name)).once('value');
     const saisies = snap.exists() ? snap.val() : {};
-    const { manqueMatin, manqueApm } = missingCounts(saisies);
+    const { manqueMatin, manqueApm, heures, heuresJour } = missingCounts(saisies);
     const total = manqueMatin + manqueApm;
     let texte, statut;
     if (total === 0) {
@@ -381,12 +388,29 @@ async function loadMissing(c) {
       texte = parts.join(' · ') + ' à compléter';
       statut = total > 10 ? 'danger' : 'warn';
     }
-    MISSING[c.slug] = { total, statut, texte };
+    MISSING[c.slug] = { total, statut, texte, heures, heuresJour };
     afficherStatut(c.slug);
+    majTotalManque();
     applyFilter();
   } catch (e) {
     el.textContent = '';
   }
+}
+
+// Total des heures non saisies, tous compagnons, du 1er du mois à aujourd'hui inclus
+function majTotalManque() {
+  const el = document.getElementById('totManque');
+  if (!el || !HJ) return;
+  const v = Object.values(MISSING);
+  const h = v.reduce((a, m) => a + (m.heures || 0), 0), n = v.filter(m => m.heures > 0).length;
+  const auj = new Date().toLocaleDateString('fr-FR');
+  const fh = x => (Math.round(x * 100) / 100).toString().replace('.', ',') + ' h';
+  el.style.display = '';
+  el.className = 'tot-manque' + (h ? '' : ' ok');
+  const hjr = v.reduce((a, m) => a + (m.heuresJour || 0), 0), nj = v.filter(m => m.heuresJour > 0).length;
+  el.innerHTML = h ? `⚠ Non saisi aujourd'hui : <b>${fh(hjr)}</b> · ${nj} compagnon${nj > 1 ? 's' : ''}<br>`
+                   + `Ce mois au ${auj} : <b>${fh(h)}</b> · ${n} compagnon${n > 1 ? 's' : ''}`
+                   : `✅ Tout est saisi au ${auj}`;
 }
 
 function afficherStatut(slug) {
@@ -413,6 +437,11 @@ async function initFirebase() {
   try {
     const snap = await db.ref('config/centres').once('value');
     if (snap.exists()) CENTRES = snap.val() || {};
+  } catch (e) {}
+  try {
+    const hs = await db.ref('config/heuresJour').once('value');
+    const v = hs.val();
+    if (Array.isArray(v) && v.length === 7) HJ = v;
   } catch (e) {}
   renderList(COMPAGNONS);
   refreshCentreFilterOptions();
